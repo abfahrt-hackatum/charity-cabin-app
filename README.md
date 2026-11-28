@@ -8,9 +8,9 @@ The native app brings the existing SvelteKit product to an OpenHarmony phone. Th
 
 These are captures from the running web app and Oniro emulator, using synthetic demo accounts.
 
-| Native cabin | Shop preview | Impact postcard |
+| Native cabin | Cabin at night | Impact postcard |
 | --- | --- | --- |
-| ![Native Charity Cabin room](evidence/native/cabin.jpg) | ![Native Shop](evidence/native/shop.jpg) | ![Native postcard preview](evidence/native/postcard.jpg) |
+| ![Native Charity Cabin room](evidence/native/cabin-rebased-day.jpg) | ![Native cabin with fireplace glow](evidence/native/cabin-rebased-night.jpg) | ![Native postcard preview](evidence/native/postcard.jpg) |
 
 ![Native room after collecting 25 Glimmers from the live backend](evidence/native/cabin-after-collect.jpg)
 
@@ -57,16 +57,16 @@ The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/AP
 This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
 
 - Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `af366f9b5465e5c6e22271988e7bf731278802cb` on `feat/oniro-native`.
+- Tested native source revision: `146da552e5bd881ea6963196fc62e53aa8ec1e09` on `feat/oniro-native`.
 - Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
-- Tested backend commit: [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) on `feat/rest-api`.
+- Tested backend commit: `a5edf993fb4162ce865c1b5cf10e2c6dff6be326` on `feat/rest-api`.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 - Native-to-web feature matrix: [FEATURE_PARITY.md](FEATURE_PARITY.md).
-- API contract and examples live in the backend's [`docs/openapi.yaml`](https://github.com/abfahrt-hackatum/charity-cabin/blob/8845e6d1f554fb54cd66e2e16f0928f04977ad5e/docs/openapi.yaml) and [`API.md`](https://github.com/abfahrt-hackatum/charity-cabin/blob/8845e6d1f554fb54cd66e2e16f0928f04977ad5e/API.md).
+- API contract and examples live in the backend's [`docs/openapi.yaml`](https://github.com/abfahrt-hackatum/charity-cabin/blob/ecbfd518889f6b437e2b9ac803e961dbab17bd8b/docs/openapi.yaml) and [`API.md`](https://github.com/abfahrt-hackatum/charity-cabin/blob/ecbfd518889f6b437e2b9ac803e961dbab17bd8b/API.md).
 
 The app asks for a server origin on its connection screen. The emulator default is `http://10.0.2.2:5173`, which reaches the private local bridge; released devices should use a public HTTPS origin. The origin is validated and saved on-device. No machine-specific host address is baked into the UI flow.
 
-The tested backend revision is available on the remote `feat/rest-api` branch to collaborators with access. The native branch is local. Both repositories returned 404 to an unauthenticated GitHub API request. Public access remains an owner action. [Developer setup](DEV_SETUP.md)
+The remote backend branch contains the deployed base. The tested reward badge commit and the native branch are local. Both repositories returned 404 to an unauthenticated GitHub API request. Public access remains an owner action. [Developer setup](DEV_SETUP.md)
 
 ## Development setup
 
@@ -131,6 +131,6 @@ AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WO
 
 - Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- The share sliders save and reload through the API. The current suite passed all 12 tests using a 25-second case limit. The new room badge check confirms that visiting Impact clears the unread badge on return. The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
+- The share sliders save and reload through the API. The current suite passed all 13 tests using a 25-second case limit. The new room badge check confirms that visiting Impact clears the unread badge on return. The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
 - Runtime testing used the Oniro emulator. Physical Huawei installation reached the handset and is blocked on code signing.
 - The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.

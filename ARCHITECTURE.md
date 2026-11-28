@@ -25,10 +25,10 @@ The native and web clients are independent applications over one backend and exi
 
 | Repository | Responsibility | Branch | Tested revision |
 | --- | --- | --- | --- |
-| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `af366f9b5465e5c6e22271988e7bf731278802cb` contains the tested native sources; audit docs may advance `HEAD` |
-| [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin) | Existing SvelteKit web app, shared business services, REST API, D1/R2, API tests and OpenAPI | `feat/rest-api` | [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) |
+| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `146da552e5bd881ea6963196fc62e53aa8ec1e09` contains the tested native sources; audit docs may advance `HEAD` |
+| [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin) | Existing SvelteKit web app, shared business services, REST API, D1/R2, API tests and OpenAPI | `feat/rest-api` | `a5edf993fb4162ce865c1b5cf10e2c6dff6be326` |
 
-The repositories are separate Git histories, with no submodule. Reproduction uses two ordinary checkouts. Every backend change stays on `feat/rest-api`. The validated backend revision was confirmed on the remote branch with collaborator access. The native branch is local and public visibility is pending. [Developer setup](DEV_SETUP.md)
+The repositories are separate Git histories, with no submodule. Reproduction uses two ordinary checkouts. Every backend change stays on `feat/rest-api`. The remote branch contains the deployed base. The tested reward count commit and the native branch are local. Public visibility is pending. [Developer setup](DEV_SETUP.md)
 
 The owner identified the donor-facing `/room` view as the priority for the submission. The current native NGO Studio is retained as an optional route; the backend also retains the NGO API needed by the existing web product.
 
