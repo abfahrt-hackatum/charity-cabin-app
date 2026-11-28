@@ -38,6 +38,8 @@ No external MCP server was used. The available shell, repository, image inspecti
 
 ## Workflow
 
+On 2026-11-29, the lead agent used the project's Oniro CLI to rehearse a donor journey on the previously verified HAP. It used a private VNC stream and FFmpeg for emulator footage and headless Chromium for the same synthetic donor's web room. The agent inspected the 133-Glimmer balance and matching fireplace artwork in both captures, checked the postcard save confirmation and reviewed frames of the captioned local MP4. The participant's official video remains outstanding. [Verification report](TEST_REPORT.md)
+
 ### Ideation and architecture
 
 The original team built a recurring-giving experience around a warm, customizable cabin. Codex mapped existing donor and NGO routes and chose Unification as the lead theme. The same account carries the cabin and impact history between web and native. The Impact postcard adds a user-controlled, portable artifact using the operating system.
