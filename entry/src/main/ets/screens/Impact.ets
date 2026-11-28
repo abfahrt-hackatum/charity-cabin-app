@@ -35,6 +35,33 @@ export struct Impact {
     }, this.onSessionExpired);
   }
 
+  private newPostCount(posts: NewsPost[], ngoId: string = ''): number {
+    return posts.filter((post: NewsPost) => post.isNew && (!ngoId || post.ngoId === ngoId)).length;
+  }
+
+  @Builder
+  newsFilter(label: string, id: string, color: string, count: number) {
+    Button({ type: ButtonType.Capsule }) {
+      Row({ space: 6 }) {
+        if (color) {
+          Circle({ width: 9, height: 9 }).fill(color)
+        }
+        Text(label).fontFamily(Theme.boldFont).fontSize(14)
+          .fontColor(this.filter === id ? Color.White : Theme.cocoa)
+        if (count > 0) {
+          Text(String(count)).fontFamily(Theme.boldFont).fontSize(12).fontColor(Theme.cocoa)
+            .backgroundColor('#F7D487').borderRadius(12).padding({ left: 6, right: 6, top: 2, bottom: 2 })
+        }
+      }.padding({ left: 13, right: 13 })
+    }
+    .height(44).id('news-filter-' + (id || 'all'))
+    .backgroundColor(this.filter === id ? Theme.clay : Theme.paper)
+    .border({ width: 1, color: this.filter === id ? Theme.clay : Theme.border })
+    .accessibilityText(count > 0 ? label + ', ' + count + ' new' : label)
+    .accessibilitySelected(this.filter === id)
+    .onClick(() => { this.filter = id; })
+  }
+
   @Builder
   organisation(ngo: ImpactNgo) {
     Column({ space: 8 }) {
@@ -91,7 +118,38 @@ export struct Impact {
       }
       Text(post.body).fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.cocoa).width('100%')
     }.width('100%').padding(14).alignItems(HorizontalAlign.Start)
-      .borderRadius(16).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
+      .borderRadius(16).border({ width: post.isNew ? 2 : 1, color: post.isNew ? '#E9B95F' : Theme.border })
+      .backgroundColor(Theme.paper)
+  }
+
+  @Builder
+  news(data: ImpactData) {
+    Row({ space: 8 }) {
+      Text('News from your organisations').fontFamily(Theme.headingFont).fontSize(22)
+        .fontColor(Theme.cocoa).layoutWeight(1)
+      if (this.newPostCount(data.news) > 0) {
+        Text(this.newPostCount(data.news) + ' new').fontFamily(Theme.boldFont).fontSize(13)
+          .fontColor(Color.White).backgroundColor(Theme.clay).borderRadius(16)
+          .padding({ left: 9, right: 9, top: 5, bottom: 5 })
+      }
+    }.width('100%')
+    if (data.newsNgos.length > 1) {
+      Scroll() {
+        Row({ space: 8 }) {
+          this.newsFilter('All', '', '', this.newPostCount(data.news))
+          ForEach(data.newsNgos, (ngo: NewsNgo) => {
+            this.newsFilter(ngo.shortName, ngo.id, ngo.color, this.newPostCount(data.news, ngo.id))
+          }, (ngo: NewsNgo) => ngo.id)
+        }
+      }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+    }
+    if (data.news.length > 0) {
+      ForEach(data.news.filter((post: NewsPost) => !this.filter || post.ngoId === this.filter),
+        (post: NewsPost) => { this.newsItem(post) }, (post: NewsPost) => post.id)
+    } else {
+      Text('Updates from the organisations you support will appear here.')
+        .fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted)
+    }
   }
 
   @Builder
@@ -140,26 +198,7 @@ export struct Impact {
       ForEach(data.past, (ngo: ImpactNgo) => { this.organisation(ngo) }, (ngo: ImpactNgo) => ngo.id)
     }
 
-    SectionTitle({ title: 'News from your organisations' })
-    if (data.news.length > 0) {
-      Scroll() {
-        Row({ space: 8 }) {
-          Button('All').height(44).fontFamily(Theme.boldFont).fontColor(this.filter ? Theme.cocoa : Color.White)
-            .backgroundColor(this.filter ? Theme.paper : Theme.clay).onClick(() => { this.filter = ''; })
-          ForEach(data.newsNgos, (ngo: NewsNgo) => {
-            Button(ngo.shortName).height(44).fontFamily(Theme.boldFont)
-              .fontColor(this.filter === ngo.id ? Color.White : Theme.cocoa)
-              .backgroundColor(this.filter === ngo.id ? Theme.clay : Theme.paper)
-              .onClick(() => { this.filter = ngo.id; })
-          }, (ngo: NewsNgo) => ngo.id)
-        }
-      }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
-      ForEach(data.news.filter((post: NewsPost) => !this.filter || post.ngoId === this.filter),
-        (post: NewsPost) => { this.newsItem(post) }, (post: NewsPost) => post.id)
-    } else {
-      Text('Updates from the organisations you support will appear here.')
-        .fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted)
-    }
+    this.news(data)
   }
 
   build() {

@@ -101,6 +101,23 @@ export default function indexTest() {
       await driver.waitForComponent(ON.id('cabin-item-mochi'), 3000);
     })
 
+    it('clearsCabinNewsBadgeAfterVisitingImpact', 0, async () => {
+      const driver = Driver.create();
+      await driver.waitForComponent(ON.id('cabin-unread-news'), 3000);
+      await (await driver.findComponent(ON.id('cabin-impact'))).click();
+      await driver.waitForComponent(ON.id('impact-total'), 4000);
+      await (await driver.findComponent(ON.id('back'))).click();
+      await driver.waitForComponent(ON.id('cabin-impact'), 3000);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const badges = await driver.findComponents(ON.id('cabin-unread-news'));
+        if (badges === null || badges.length === 0) {
+          return;
+        }
+        await driver.delayMs(400);
+      }
+      expect(false).assertTrue();
+    })
+
     it('settingsGivingSliderRespondsToNativeDrag', 0, async () => {
       const driver = Driver.create();
       await driver.waitForComponent(ON.id('cabin-settings'), 8000);

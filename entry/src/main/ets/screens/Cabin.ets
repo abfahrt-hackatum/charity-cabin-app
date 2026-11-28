@@ -62,7 +62,7 @@ export struct Cabin {
   }
 
   @Builder
-  navigationButton(text: string, route: string, badge: number = 0) {
+  navigationButton(text: string, route: string) {
     Stack() {
       Button({ type: ButtonType.Circle }) {
         if (route === 'shop') {
@@ -78,10 +78,12 @@ export struct Cabin {
       .backgroundColor(Theme.paper)
       .border({ width: 2, color: Theme.border })
       .shadow({ radius: 5, offsetY: 2, color: '#9A4A2E33' })
-      .accessibilityText(badge > 0 ? text + ' (' + badge + ' new)' : text)
+      .accessibilityText(route === 'impact' && (this.data?.unreadNews ?? 0) > 0 ?
+        text + ' (' + this.data?.unreadNews + ' new)' : text)
       .onClick(() => this.onNavigate(route, ''))
-      if (badge > 0) {
-        Text(String(badge > 9 ? '9+' : badge))
+      if (route === 'impact' && (this.data?.unreadNews ?? 0) > 0) {
+        Text((this.data?.unreadNews ?? 0) > 9 ? '9+' : String(this.data?.unreadNews))
+          .id('cabin-unread-news')
           .width(22).height(22).borderRadius(12)
           .fontFamily(Theme.boldFont).fontSize(11).fontColor(Color.White)
           .backgroundColor(Theme.clay).textAlign(TextAlign.Center)
@@ -157,14 +159,14 @@ export struct Cabin {
           }
         }.width('100%')
         Feedback({ busy: this.state.busy, error: this.state.error, notice: this.state.notice })
-      if (this.data) {
+        if (this.data) {
           Stack({ alignContent: Alignment.BottomEnd }) {
             CabinScene({ api: this.api, layers: this.data.layers, interactive: true, showUpgradeBadges: true,
               spendable: this.data.wallet.spendable, selected: this.selected?.id ?? '',
               onSelect: (id: string) => this.select(id) })
             Column({ space: 8 }) {
               this.navigationButton('Shop', 'shop')
-              this.navigationButton('Impact', 'impact', this.data.unreadNews)
+              this.navigationButton('Impact', 'impact')
               this.navigationButton('Settings', 'settings')
             }.margin({ right: 12, bottom: 13 })
           }
