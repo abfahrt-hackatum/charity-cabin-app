@@ -12,6 +12,8 @@ These are captures from the running web app and Oniro emulator, using synthetic 
 | --- | --- | --- |
 | ![Native Charity Cabin room](evidence/native/cabin.jpg) | ![Native Shop](evidence/native/shop.jpg) | ![Native postcard preview](evidence/native/postcard.jpg) |
 
+![Native room after collecting 25 Glimmers from the live backend](evidence/native/cabin-after-collect.jpg)
+
 | Zoomed and panned cabin | Cabin item details |
 | --- | --- |
 | ![Native cabin zoom and pan](evidence/native/cabin-zoom-pan.jpg) | ![Native bookshelf details](evidence/native/cabin-item-detail.jpg) |
@@ -51,7 +53,7 @@ The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/AP
 This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
 
 - Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `aa34179d6bd5452e777abff53a90514874f7ce04` on `feat/oniro-native`.
+- Tested native source revision: `6f3162b571120739fa7e688a3d2fb6b8c0ea567c` on `feat/oniro-native`.
 - Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
 - Tested backend commit: [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) on `feat/rest-api`.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -124,6 +126,6 @@ AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WO
 
 - Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- The native share sliders now save and reload through the API, and the 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting and passed Hypium with it enabled and disabled; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade and zoom reset are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
+- The native share sliders save and reload through the API in the earlier 10/10 Hypium run; the latest rerun timed out on that lower-priority slider test after 15 seconds (9 passed, 0 failed). The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
 - Testing used an emulator, not a physical Huawei or Oniro handset.
 - The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.
