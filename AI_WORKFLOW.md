@@ -8,7 +8,7 @@
 | Three Codex sub-agents | Inherited GPT-6 model family; exact point releases are not exposed | Separate backend/API, container/emulator, and challenge/workshop audit responsibilities |
 | Eclipse Oniro app scaffold and development Agent Skills | `eclipse-oniro4openharmony/agent-skills` at `0f878dfbd0ca855e1865fb947cc58de9727dfafd` | Platform development conventions, CLI and SDK verification, emulator and UI testing |
 | Codex PDF skill | Documents runtime `26.1123.11515` | Workshop extraction, OCR and slide inspection |
-| Codex shell and web tools | Session runtime | Source discovery, official documentation, coding and verification |
+| Codex shell, web, image inspection and computer-use tools (including CUA) | Session runtime; exact build versions not exposed | Source discovery, official documentation, coding, screenshot review, UI hierarchy/device input and available browser-surface inspection |
 
 No external MCP server was used. The available shell, repository, image inspection, collaboration and web-search tools were provided by this coding session; exact product build versions were not exposed. No product inference API or AI service is present.
 
@@ -18,6 +18,7 @@ No external MCP server was used. The available shell, repository, image inspecti
 - Meet the published Huawei Challenge and verify real emulator user journeys, API 20 minimum, platform capability and the exact signed HAP. Use official Oniro tooling in a persistent, isolated Docker environment.
 - Preserve web behavior, existing Git work and repository separation. Use synthetic data and simulated payments only. Commit validated work locally and leave publication, merge and submission to the team.
 - This public-safe summary represents the full user request: build Charity Cabin as a native OpenHarmony/Oniro app with verified parity against the existing SvelteKit product, extend that existing backend through a versioned API on `feat/rest-api`, use the official challenge requirements, validate in a containerized emulator and prepare an evidence-backed submission. The original request also specified repository boundaries, security constraints, documented deliverables and no publication without authorization.
+- Follow-up owner clarification prioritizes the donor-facing `/room` journey. The existing NGO Studio may remain as-is as an optional native route; further NGO operator workflows are not required for the core submission.
 - [AGENTS.md](AGENTS.md) contains the reusable working agreement, including evidence boundaries.
 
 ## AI-assisted work log
@@ -28,6 +29,7 @@ No external MCP server was used. The available shell, repository, image inspecti
 | 2026-11-28 | Challenge sub-agent | Audit statement, FAQ, template, resources and workshop | Source-traced checklist, brief and demo outline | Rendered all 22 image-only PDF pages and checked OCR against the slides |
 | 2026-11-28 | Backend sub-agent | Establish web baseline and implement a shared REST API on `feat/rest-api` | Shared services, token auth, handlers, tests, OpenAPI and backend docs | Baseline passed 61 unit tests and build; repository-wide lint failure reproduced as pre-existing in pitch formatting/Svelte parser. Final API and regression results are recorded in [TEST_REPORT.md](TEST_REPORT.md). |
 | 2026-11-28 | Environment sub-agent | Build a reproducible, isolated native loop | Docker toolchain, persistent emulator and bridge | See measured versions, KVM evidence and outcomes in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md) |
+| 2026-11-28 | Lead Codex agent | Apply the `/room` priority clarification and close final release gaps | NGO reward-list refresh fix, updated scope/evidence docs and current donor screenshots | Rebuilt source commit, zero-error SDK lint, Hypium 7/7, verified and installed final HAP, force-stop session restore, live donor cabin and system picker cancellation recovery. CUA found no active host browser surface; this limitation remains explicit. |
 
 ## Workflow
 
@@ -56,6 +58,8 @@ Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes requi
 - The initial Hypium launch test failed because the API 26 TestKit component wrapper returned `null` from `getText()` for an ArkUI Text node. The test now asserts brand visibility through the successful `waitForComponent` result instead of the redundant getter; the rerun passed 7/7.
 - The first native API proxy attempt was routed to an obsolete Cloudflare preview and was rejected for using HTTP. The process was stopped and the official script was pointed to the native-demo Vite server on port 5173; an API health check and actual emulator HTTP session then passed. The local demo explicitly allows HTTP only on this restricted route.
 - During NGO Impact verification, the existing API serialized each impact estimate as `{ count, progress }` while the initial native DTO expected a number. Device inspection exposed the mismatch as `[object Object]`; the DTO and rendering were corrected, then the native test/build/sign/install flow and live donor screen were rechecked.
+- During the final exact-artifact pass, the local Vite development process had stopped. The lead agent restarted it against the existing local demo store, recreated the restricted bridge, confirmed health and exercised the native retry state. No reset or production operation was needed.
+- During NGO reward editing, the backend active-state mutation succeeded while an ArkUI keyed row continued to show its prior status. The row key now reflects mutable display fields. The final HAP showed the immediate hidden/active labels on toggle, the API confirmed the final active state, and the full Hypium suite and signed artifact smoke were rerun.
 
 ## Known limitations
 

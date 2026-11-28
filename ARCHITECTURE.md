@@ -25,10 +25,12 @@ The native and web clients are independent applications over one backend and exi
 
 | Repository | Responsibility | Branch | Tested revision |
 | --- | --- | --- | --- |
-| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `d497bf08475d160006e4038395c21f460241ab09` contains the tested native sources; audit docs may advance `HEAD` |
+| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `6a1318b955ffdbc7a24ef23e3654b8b6db872116` contains the tested native sources; audit docs may advance `HEAD` |
 | [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin) | Existing SvelteKit web app, shared business services, REST API, D1/R2, API tests and OpenAPI | `feat/rest-api` | [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) |
 
 The repositories are separate Git histories, with no submodule. Reproduction uses two ordinary checkouts. Every backend change stays on `feat/rest-api`; nothing is merged into `main` or pushed by this workflow. The validated commits are local and currently unpublished, so the commit link resolves only after the owner pushes the branch. Until then, the verified developer setup uses the documented sibling checkout.
+
+The owner identified the donor-facing `/room` view as the priority for the submission. The current native NGO Studio is retained as an optional route; the backend also retains the NGO API needed by the existing web product.
 
 ## Web, native, API and persistence
 
@@ -149,7 +151,7 @@ The Vite process uses the backend's isolated native-demo mode, local Wrangler D1
 - `@kit.AbilityKit` system browser link: hosted checkout handoff when configured.
 - OpenHarmony UI test tools and HDC: Hypium tests, installation, launch, logs, screenshots, hierarchy and touch/text input.
 
-The verified platform capability is the postcard save and pasteboard handoff, not a simulation. No device-specific hardware sensor is required. System picker cancellation recovery is implemented but was not separately verified.
+The verified platform capability is the postcard save and pasteboard handoff, not a simulation. No device-specific hardware sensor is required. On the exact HAP, cancelling DocumentViewPicker returned to the postcard preview with both save and copy actions available.
 
 ## Security, privacy and constraints
 

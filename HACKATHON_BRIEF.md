@@ -4,7 +4,7 @@
 
 **User problem**. Charities need steady funding for long-term work. Donors who give a little each month can struggle to see what their commitment adds up to.
 
-**Target audience**. People starting or maintaining recurring gifts, and the NGO teams who share progress with them.
+**Target audience**. People starting or maintaining recurring gifts who want to see their contribution grow into a visible, personal space.
 
 **Product pitch**. Charity Cabin turns recurring giving into a cabin you build over time. See where your giving goes, collect daily Glimmers and unlock furnishings linked to the causes you support.
 
@@ -35,11 +35,11 @@
 - [x] Native sign-in loads API-backed donor state and restores the session after force-stop/relaunch.
 - [ ] A visual web reload after the native furnishing purchase is still needed. The API integration suite verifies consistent shared-service/D1 state, but the host browser UI was unavailable for a post-purchase capture.
 - [x] The postcard PNG was saved by the system picker to Downloads and visible in Files; no third-party share URL is created.
-- [ ] File-picker cancellation recovery was not separately exercised. The summary was copied and pasted into Notepad.
+- [x] Cancelling the system file picker returned to the postcard preview with both actions available and no crash; the summary was copied and pasted into Notepad.
 
 ## Scope boundaries
 
-- In scope — Native donor and NGO studio features grounded in the existing web app, shared SvelteKit business logic, a versioned REST API and the Impact postcard.
+- In scope — A native donor experience centered on `/room`, its Shop and Impact journeys, shared SvelteKit business logic, a versioned REST API and the Impact postcard. The already-implemented NGO Studio may remain available as an optional route; further operator workflow is not part of the submission's core scope.
 - Out of scope — Real financial transactions during demonstration, production database changes and publication without the owner's authorization.
 - Mocked or simulated behavior — The demo uses seeded local accounts and the backend's supported no-charge payment mode. The donor's demo clock can advance giving and Glimmer schedules. Cabin updates, database state, application rendering and system handoff are intended to execute on the real development stack.
 

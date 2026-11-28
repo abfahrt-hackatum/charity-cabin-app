@@ -1,6 +1,6 @@
 # Charity Cabin for OpenHarmony and Oniro
 
-Charity Cabin turns recurring gifts into a small, growing cabin. Donors can see how their monthly support is split between causes, collect Glimmers and add NGO-linked furnishings. NGO teams can share updates and manage the rewards donors find in the cabin.
+Charity Cabin turns recurring gifts into a small, growing cabin. Donors can see how their monthly support is split between causes, collect Glimmers and add NGO-linked furnishings. The native app prioritizes the donor's cabin and its connected Shop and Impact journeys; the existing NGO Studio remains available as an optional route.
 
 The native app brings the existing SvelteKit product to an OpenHarmony phone. The lead hackaTUM 2026 Huawei Challenge theme is **Unification**: the same account and cabin work across web and native, and an Impact postcard can leave the app through the operating system's Files and pasteboard surfaces.
 
@@ -83,7 +83,7 @@ The signed package is exported to `dist/charity-cabin.hap` (ignored by Git). Its
 ## What is original and what is new
 
 - **Existing Charity Cabin functionality:** recurring gift setup, NGO allocation, donor account state, Glimmers, virtual room, furnishings, shop, NGO vinyls, giving history, community news and NGO management.
-- **Challenge contribution:** native OpenHarmony screens and services, API-backed sessions, role-aware donor and NGO flows, a backend REST surface that reuses existing server logic, and a donor-controlled native postcard handoff.
+- **Challenge contribution:** native OpenHarmony donor screens and services, API-backed sessions, a backend REST surface that reuses existing server logic, and a donor-controlled native postcard handoff. The optional NGO Studio is retained in its current state; operator flows are outside the core submission scope.
 - **Simulation:** development checkout is deliberately no-charge; seed accounts, impact history and virtual clock are test data. Real Stripe checkout was not configured or tested, and the HAP has only the Oniro offline development signature.
 
 ## HarmonyOS/OpenHarmony/Oniro Platform Feedback
@@ -107,6 +107,6 @@ AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WO
 
 - Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- The NGO reward editor's complete new-reward and multi-level sprite workflow, cabin gestures, all demo-time jumps and file-picker cancellation are not fully exercised on device.
+- Share-slider interaction, 7/30-day demo-time jumps, pinch or layered cabin gestures, and system permission-denial recovery are not fully exercised on device. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
 - Testing used an emulator, not a physical Huawei or Oniro handset.
 - The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.
