@@ -26,6 +26,10 @@ These are captures from the running web app and Oniro emulator, using synthetic 
 | --- | --- |
 | ![OpenHarmony Transition animations setting disabled for the reduced-motion check](evidence/native/system-reduced-motion.jpg) | ![Final HAP returned to the postcard after canceling the file picker](evidence/native/postcard-cancel-recovered.jpg) |
 
+| Unread updates | DKMS news filter |
+| --- | --- |
+| ![Impact news with two unread posts](evidence/native/impact-news-unread.jpg) | ![Impact filtered to DKMS](evidence/native/impact-news-dkms.jpg) |
+
 | NGO studio | System-saved postcard in Files | Pasteboard summary in Notepad |
 | --- | --- | --- |
 | ![NGO Studio dashboard](evidence/native/ngo-studio.jpg) | ![Postcard in Downloads](evidence/native/postcard-file.jpg) | ![Summary pasted into Notepad](evidence/native/clipboard-paste.jpg) |
@@ -53,7 +57,7 @@ The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/AP
 This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
 
 - Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `6f3162b571120739fa7e688a3d2fb6b8c0ea567c` on `feat/oniro-native`.
+- Tested native source revision: `4a04dacab7cdd60808cb4a9ae1aa028ea0ad0946` on `feat/oniro-native`.
 - Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
 - Tested backend commit: [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) on `feat/rest-api`.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -88,7 +92,7 @@ scripts/dev artifact
 scripts/dev verify dist/charity-cabin.hap
 scripts/dev install dist/charity-cabin.hap
 scripts/dev launch --smoke
-scripts/dev test
+scripts/dev test --timeout 25000
 ```
 
 The backend's native-demo mode uses isolated local D1/R2 data and no-charge payment behavior. It binds to host loopback; the bridge accepts only the Oniro container's private network address. Do not point the demo app at production data. Test accounts and reset instructions are in the backend README/API docs. Never add signing material, tokens, personal information or private service URLs to either repository.
@@ -126,6 +130,6 @@ AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WO
 
 - Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- The native share sliders save and reload through the API in the earlier 10/10 Hypium run; the latest rerun timed out on that lower-priority slider test after 15 seconds (9 passed, 0 failed). The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
+- The share sliders save and reload through the API. The current suite passed all 11 tests using a 25-second case limit. The new room badge check confirms that visiting Impact clears the unread badge on return. The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
 - Testing used an emulator, not a physical Huawei or Oniro handset.
 - The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.

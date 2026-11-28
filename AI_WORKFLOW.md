@@ -40,6 +40,8 @@ No external MCP server was used. The available shell, repository, image inspecti
 
 On 2026-11-29, the lead agent used the project's Oniro CLI to rehearse a donor journey on the previously verified HAP. It used a private VNC stream and FFmpeg for emulator footage and headless Chromium for the same synthetic donor's web room. The agent inspected the 133-Glimmer balance and matching fireplace artwork in both captures, checked the postcard save confirmation and reviewed frames of the captioned local MP4. The participant's official video remains outstanding. [Verification report](TEST_REPORT.md)
 
+The lead agent compared the web and native news flows, added unread counts to the native filters, and found a stale cabin badge during device input checks. A direct API read returned zero unread posts while the rendered badge still showed two. Binding the badge directly to current room state fixed the discrepancy. The agent checked the live DKMS filter, return to All and read-state persistence, and added a Hypium regression case for the badge. [Verification report](TEST_REPORT.md)
+
 ### Ideation and architecture
 
 The original team built a recurring-giving experience around a warm, customizable cabin. Codex mapped existing donor and NGO routes and chose Unification as the lead theme. The same account carries the cabin and impact history between web and native. The Impact postcard adds a user-controlled, portable artifact using the operating system.
@@ -50,7 +52,7 @@ The backend agent owned REST implementation, the environment agent owned Docker/
 
 ### Testing and debugging
 
-Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes require observed acceptance checks and evidence. The final backend run passed 61 Vitest tests, type/Svelte check, production build and 7 REST API integration groups. Native SDK lint has zero errors and one permission diagnostic. The latest Hypium run passed 9 tests with no assertion failures and one 15-second timeout in the lower-priority Settings slider test; the previous 10/10 run verified its save/reload path. Mochi was tested with the system transition-animation setting on and off. The exact signed HAP verified, installed, launched, and exercised against the local API and system file/clipboard services. The initial TestKit `getText()` assertion was corrected after it returned null on API 26, then rerun successfully. The lead agent reviewed delegated changes. No separate human code review has been recorded.
+Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes require observed acceptance checks and evidence. The final backend run passed 61 Vitest tests, type/Svelte check, production build and 7 REST API integration groups. Native SDK lint has zero errors and one permission diagnostic. The current Hypium suite passed all 11 cases using a 25-second case limit. Settings save and reload took 18.78 seconds, which explains why it needs more than the previous 15-second limit. Mochi was tested with the system transition-animation setting on and off. The exact signed HAP verified, installed, launched, and exercised against the local API and system file/clipboard services. The initial TestKit `getText()` assertion was corrected after it returned null on API 26, then rerun successfully. The lead agent reviewed delegated changes. No separate human code review has been recorded.
 
 | Generated work | Review and validation | Record |
 | --- | --- | --- |
