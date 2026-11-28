@@ -1,5 +1,5 @@
 import { UIAbility, Want } from '@kit.AbilityKit';
-import { abilityDelegatorRegistry, Driver, ON } from '@kit.TestKit';
+import { abilityDelegatorRegistry, Driver, ON, PointerMatrix } from '@kit.TestKit';
 import { beforeAll, describe, expect, it } from '@ohos/hypium';
 import { SessionViewModel } from '../../../main/ets/viewmodels/SessionViewModel';
 
@@ -27,6 +27,70 @@ export default function indexTest() {
       const session = new SessionViewModel();
       await session.authenticate('', '', '', false);
       expect(session.error).assertEqual('Enter your email and password.');
+    })
+
+    it('nativeGesturesZoomPanSelectAndResetCabin', 0, async () => {
+      const driver = Driver.create();
+      await driver.waitForComponent(ON.id('cabin-item-bookshelf'), 8000);
+      const beforeSprite = await driver.findComponent(ON.id('cabin-item-bookshelf'));
+      const before = await beforeSprite.getBounds();
+      const spread = PointerMatrix.create(2, 5);
+      spread.setPoint(0, 0, { x: 190, y: 320 });
+      spread.setPoint(0, 1, { x: 175, y: 320 });
+      spread.setPoint(0, 2, { x: 160, y: 320 });
+      spread.setPoint(0, 3, { x: 145, y: 320 });
+      spread.setPoint(0, 4, { x: 130, y: 320 });
+      spread.setPoint(1, 0, { x: 230, y: 320 });
+      spread.setPoint(1, 1, { x: 245, y: 320 });
+      spread.setPoint(1, 2, { x: 260, y: 320 });
+      spread.setPoint(1, 3, { x: 275, y: 320 });
+      spread.setPoint(1, 4, { x: 290, y: 320 });
+      expect(await driver.injectMultiPointerAction(spread)).assertEqual(true);
+      await driver.delayMs(400);
+      const zoomed = await (await driver.findComponent(ON.id('cabin-item-bookshelf'))).getBounds();
+      expect(zoomed.right - zoomed.left > (before.right - before.left) * 1.3).assertTrue();
+
+      // A drag that starts on the furnishing pans the cabin and must not be
+      // interpreted as a tap when the finger lifts.
+      const startX = Math.round((zoomed.left + zoomed.right) / 2);
+      const startY = Math.round((zoomed.top + zoomed.bottom) / 2);
+      const pan = PointerMatrix.create(1, 5);
+      pan.setPoint(0, 0, { x: startX, y: startY });
+      pan.setPoint(0, 1, { x: startX + 12, y: startY + 8 });
+      pan.setPoint(0, 2, { x: startX + 24, y: startY + 16 });
+      pan.setPoint(0, 3, { x: startX + 36, y: startY + 24 });
+      pan.setPoint(0, 4, { x: startX + 48, y: startY + 32 });
+      expect(await driver.injectMultiPointerAction(pan)).assertEqual(true);
+      await driver.delayMs(400);
+      const panned = await (await driver.findComponent(ON.id('cabin-item-bookshelf'))).getBounds();
+      const movedX = Math.abs((panned.left + panned.right) - (zoomed.left + zoomed.right));
+      const movedY = Math.abs((panned.top + panned.bottom) - (zoomed.top + zoomed.bottom));
+      expect(movedX + movedY > 36).assertTrue();
+      const detailBeforeTap = await driver.findComponents(ON.text('Bookshelf'));
+      expect(detailBeforeTap === null || detailBeforeTap.length === 0).assertTrue();
+
+      // A stationary touch on the same furnishing still opens its native
+      // detail panel, proving that drag suppression does not disable taps.
+      await (await driver.findComponent(ON.id('cabin-item-bookshelf'))).click();
+      await driver.waitForComponent(ON.text('Level 2 of 3'), 4000);
+      await (await driver.findComponent(ON.text('Close'))).click();
+      await driver.delayMs(250);
+
+      const reset = PointerMatrix.create(2, 5);
+      reset.setPoint(0, 0, { x: 130, y: 320 });
+      reset.setPoint(0, 1, { x: 150, y: 320 });
+      reset.setPoint(0, 2, { x: 170, y: 320 });
+      reset.setPoint(0, 3, { x: 190, y: 320 });
+      reset.setPoint(0, 4, { x: 210, y: 320 });
+      reset.setPoint(1, 0, { x: 290, y: 320 });
+      reset.setPoint(1, 1, { x: 270, y: 320 });
+      reset.setPoint(1, 2, { x: 250, y: 320 });
+      reset.setPoint(1, 3, { x: 230, y: 320 });
+      reset.setPoint(1, 4, { x: 210, y: 320 });
+      expect(await driver.injectMultiPointerAction(reset)).assertEqual(true);
+      await driver.delayMs(400);
+      const restored = await (await driver.findComponent(ON.id('cabin-item-bookshelf'))).getBounds();
+      expect(Math.abs((restored.right - restored.left) - (before.right - before.left)) < 4).assertTrue();
     })
   })
 }

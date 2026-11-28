@@ -52,6 +52,7 @@ export struct CabinScene {
   @Local private moveX: number = 0;
   @Local private moveY: number = 0;
   @Local private mochiWave: boolean = false;
+  private suppressNextClick: boolean = false;
   private startZoom: number = 1;
   private startX: number = 0;
   private startY: number = 0;
@@ -60,6 +61,20 @@ export struct CabinScene {
     this.zoom = this.zoom > 1 ? 1 : 1.75;
     this.moveX = 0;
     this.moveY = 0;
+  }
+
+  private beginPan(): void {
+    this.suppressNextClick = true;
+    this.startX = this.moveX;
+    this.startY = this.moveY;
+  }
+
+  private updatePan(event: GestureEvent): void {
+    if (this.interactive && this.zoom > 1) {
+      const maxOffset = (this.zoom - 1) * 145;
+      this.moveX = Math.min(maxOffset, Math.max(-maxOffset, this.startX + event.offsetX));
+      this.moveY = Math.min(maxOffset, Math.max(-maxOffset, this.startY + event.offsetY));
+    }
   }
 
   @Builder
@@ -78,27 +93,64 @@ export struct CabinScene {
   }
 
   @Builder
-  sprite(layer: RoomLayer) {
+  spriteImage(layer: RoomLayer) {
     Image(layer.id === 'mochi' ? $rawfile(layer.url) : this.api.media(layer.url))
-      .width(xPercent(layer.box.w))
-      .height(yPercent(layer.box.h))
-      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
+      .width('100%')
+      .height('100%')
       .objectFit(ImageFit.Fill)
-      .id(this.interactive ? 'cabin-item-' + layer.id : '')
-      .accessibilityText(layer.name)
-      .accessibilityLevel(this.interactive ? 'yes' : 'no')
-      .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
       .scale({ x: layer.id === 'mochi' && this.mochiWave ? 1.17 : 1, y: layer.id === 'mochi' && this.mochiWave ? 0.87 : 1 })
       .shadow({ radius: this.selected === layer.id ? 12 : 0, color: '#CCF2B544', offsetY: 1 })
       .onComplete(() => this.onMediaLoad(layer.id))
       .onError(() => this.onMediaError(layer.id))
+  }
+
+  private selectSprite(layer: RoomLayer): void {
+    if (this.suppressNextClick) {
+      return;
+    }
+    if (layer.id === 'mochi') {
+      this.mochiWave = !this.mochiWave;
+    } else {
+      this.onSelect(layer.id);
+    }
+  }
+
+  @Builder
+  sprite(layer: RoomLayer) {
+    if (this.interactive && this.zoom > 1) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        this.spriteImage(layer)
+      }
+      .width(xPercent(layer.box.w))
+      .height(yPercent(layer.box.h))
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
+      .id('cabin-item-' + layer.id)
+      .accessibilityText(layer.name)
+      .accessibilityLevel('yes')
+      .hitTestBehavior(HitTestMode.Default)
+      .parallelGesture(PanGesture({ fingers: 1 })
+        .onActionStart(() => this.beginPan())
+        .onActionUpdate((event: GestureEvent) => this.updatePan(event)))
       .onClick(() => {
-        if (this.interactive && layer.id === 'mochi') {
-          this.mochiWave = !this.mochiWave;
-        } else if (this.interactive) {
-          this.onSelect(layer.id);
+        this.selectSprite(layer);
+      })
+    } else {
+      Stack({ alignContent: Alignment.TopStart }) {
+        this.spriteImage(layer)
+      }
+      .width(xPercent(layer.box.w))
+      .height(yPercent(layer.box.h))
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
+      .id(this.interactive ? 'cabin-item-' + layer.id : '')
+      .accessibilityText(layer.name)
+      .accessibilityLevel(this.interactive ? 'yes' : 'no')
+      .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
+      .onClick(() => {
+        if (this.interactive) {
+          this.selectSprite(layer);
         }
       })
+    }
   }
 
   build() {
@@ -147,15 +199,16 @@ export struct CabinScene {
             }
           }),
         PanGesture({ fingers: 1 })
-          .onActionStart(() => { this.startX = this.moveX; this.startY = this.moveY; })
-          .onActionUpdate((event: GestureEvent) => {
-            if (this.interactive && this.zoom > 1) {
-              const maxOffset = (this.zoom - 1) * 145;
-              this.moveX = Math.min(maxOffset, Math.max(-maxOffset, this.startX + event.offsetX));
-              this.moveY = Math.min(maxOffset, Math.max(-maxOffset, this.startY + event.offsetY));
-            }
-          })
+          .onActionStart(() => this.beginPan())
+          .onActionUpdate((event: GestureEvent) => this.updatePan(event))
       ))
+      .onTouch((event: TouchEvent) => {
+        // A new touch sequence is a fresh interaction. A recognized pan marks
+        // the drag before the sprite click callback can run on release.
+        if (event.type === TouchType.Down) {
+          this.suppressNextClick = false;
+        }
+      })
     }
     .width('100%').aspectRatio(WIDTH / HEIGHT).clip(true)
   }
