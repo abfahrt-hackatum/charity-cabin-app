@@ -16,6 +16,10 @@ These are captures from the running web app and Oniro emulator, using synthetic 
 | --- | --- |
 | ![Native cabin zoom and pan](evidence/native/cabin-zoom-pan.jpg) | ![Native bookshelf details](evidence/native/cabin-item-detail.jpg) |
 
+| Ready cabin upgrade | Cabin restored to the demo baseline |
+| --- | --- |
+| ![Fireplace upgraded to level three](evidence/native/cabin-fireplace-upgraded.jpg) | ![Seeded donor cabin after restoring its baseline](evidence/native/cabin.jpg) |
+
 | NGO studio | System-saved postcard in Files | Pasteboard summary in Notepad |
 | --- | --- | --- |
 | ![NGO Studio dashboard](evidence/native/ngo-studio.jpg) | ![Postcard in Downloads](evidence/native/postcard-file.jpg) | ![Summary pasted into Notepad](evidence/native/clipboard-paste.jpg) |

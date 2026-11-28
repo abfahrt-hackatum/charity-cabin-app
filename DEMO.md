@@ -11,7 +11,7 @@ Target roughly 90 seconds for the core recording. The participant owns the offic
 | Time | On screen | Narration |
 | --- | --- | --- |
 | 0–10 sec | Start on the native Oniro cabin with the browser nearby. | “This is Charity Cabin running natively on Oniro. I’m using a local demo donor account. Monthly gifts are simulated and no money moves.” |
-| 10–35 sec | Collect available Glimmers. Pinch-zoom the cabin, pan beginning on a furnishing and tap the same item to show its details. Open Shop, preview an affordable item and buy it; return to the room. | “I can look around the room, even when I start my drag on a furnishing. A tap still opens its details. Giving earns Glimmers I can spend to add something.” |
+| 10–35 sec | Collect available Glimmers. Show the ready fireplace upgrade and take it to level 3. Pinch-zoom the cabin, pan beginning on a furnishing and tap the same item to show its details. | “My giving has made this fireplace ready to grow. A tap upgrades it; I can also look around the room, even when I start my drag on a furnishing. A tap still opens its details.” |
 | 35–50 sec | Refresh the same donor's web cabin. Show the item, balance or both. | “The web and phone share the same Charity Cabin account. This purchase changed both because they use the same backend.” |
 | 50–75 sec | Open Impact and the postcard. Press the PNG action, choose a destination in the system file picker and open the image in Files. | “I can take the cabin and a small impact summary outside the app. Oniro renders the card and gives me control over where it goes.” |
 | 75–90 sec | Hold on the postcard or the native preview. | “The web cabin and giving model were already here. We built the native app, the REST integration and the system postcard handoff for the challenge.” |
@@ -20,7 +20,7 @@ Target roughly 90 seconds for the core recording. The participant owns the offic
 
 1. Start the local backend and containerized emulator using [DEV_SETUP.md](DEV_SETUP.md). Use the tested backend revision recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
 2. Use the backend's own seeded development fixtures and leave Stripe credentials unset. Sign in as the documented demo donor in the browser and on the native app. Use a disposable local database for repeatable takes.
-3. Open the native Shop once to identify an affordable item. If available Glimmers are too low, advance the donor's demo clock from Settings on the disposable database and reload both clients. Return to the cabin before recording.
+3. Run the local `scripts/demo-reset.sql` fixture in the native-demo database before the take. It restores the level-2 fireplace upgrade at 113 Glimmers and the documented seeded donor balance. If you spend the Glimmers during rehearsal, rerun the reset against that disposable database. Return to the cabin before recording.
 4. Rehearse the save and open sequence on the final installed HAP. Confirm the preview has the expected room art and impact summary. Confirm no personal contact details, account identifiers or payment metadata appear in the export.
 5. Rehearse the fallback, copying the text summary and pasting it in a second local app or text input through the system paste action. Cancel the picker once to check recovery separately from the recording.
 
