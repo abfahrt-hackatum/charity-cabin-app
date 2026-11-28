@@ -95,9 +95,13 @@ The local `dist/charity-cabin-rehearsal.mp4` is a captioned edit of live emulato
 | Install | `scripts/dev install dist/charity-cabin.hap` |
 | Launch/smoke | `scripts/dev launch --smoke` |
 
+- **Huawei handset artifact** `dist/charity-cabin-huawei.hap`, 1,664,645 bytes, SHA-256 `85dcb37de1e649b21b0546ab7280697222621af5c4c0669401f7526e9847669b`. It uses the same native source, bundle ID and API target.
+- **Handset verification** Huawei CLI `verify-app` confirmed the code signature. Containerized HDC installed the exact artifact over USB on HarmonyOS 7/API 26. `aa start -b org.charitycabin.app -a EntryAbility -m entry` succeeded, the process was running, and the app's Server connection screen was visible.
+- **Handset profile** The device-bound Huawei debug profile expires December 12, 2026 at 23:33 UTC. This local HAP embeds the debug profile and is for the registered handset. The Oniro HAP remains the emulator artifact.
+
 ## Remaining verification and submission actions
 
-- Physical Huawei check reached a HarmonyOS 7/API 26 handset over USB. It rejected the installed candidate with `9568393: verify code signature failed`. The same HAP installed on Oniro. A handset signing profile and successful launch remain outstanding. [Huawei Bundle Manager error reference](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/bm-tool/)
+- The Huawei handset install and launch passed. Donor sign-in and room interactions on the physical handset remain unverified by this run.
 - The deployed HTTPS Worker initially returned HTTP 503. After the deployment fix, its health endpoint returned HTTP 200. On the current HAP, **Server connection** accepted the HTTPS origin after its own health request and showed sign-in. The emulator returned to the private local demo origin afterward. The deployed base is `ecbfd51`. The subsequent room badge API commit was verified locally.
 
 - Exercise permission-denial/recovery states for the system picker; picker cancellation was verified on the final emulator HAP.

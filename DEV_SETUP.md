@@ -89,14 +89,14 @@ Open this checkout and run **Tasks: Run Task**. Tasks cover ArkTS checks, signed
 
 ## Huawei handset signing
 
-The Oniro offline signing profile works on the project emulator. A Huawei HarmonyOS 7/API 26 handset rejected it at install with `9568393`. For an owner-approved physical device build, use a Huawei developer certificate and matching profile for `org.charitycabin.app`, with the handset registered for a debug profile. Keep the signing files and passwords outside Git. The unsigned input comes from the same Docker build.
+The Oniro offline signing profile works on the project emulator. A Huawei HarmonyOS 7/API 26 handset rejected it at install with `9568393`. A separate HAP signed with a Huawei developer certificate and matching debug profile for `org.charitycabin.app` installed and launched on the phone registered in that profile. Keep the signing files and passwords outside Git. The unsigned input comes from the same Docker build.
 
 ```bash
 umask 077
 docker compose exec -T oniro cat /workspace/entry/build/default/outputs/default/entry-default-unsigned.hap > dist/charity-cabin-unsigned.hap
 ```
 
-Use the HarmonyOS CLI signing tool inside Docker with the developer's signing material. Install the resulting HAP using HDC, then set the HTTPS API origin under **Server connection**. Check that its `/api/v1/health` returns 200 before signing in. [Huawei signing guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-command-line-building-app/)
+Use the HarmonyOS CLI signing tool inside Docker with the developer's signing material. The tested signing options include `-compatibleVersion 20 -signCode 1`. Install the resulting HAP using USB HDC, launch `EntryAbility` in module `entry`, and set the HTTPS API origin under **Server connection**. Check that its `/api/v1/health` returns 200 before signing in. A debug HAP embeds its device-specific profile, so keep it local for that handset. [Huawei signing guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-command-line-building-app/)
 
 ## Troubleshooting and cleanup
 

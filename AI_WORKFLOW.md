@@ -46,6 +46,8 @@ The Shop verification found that Previous stayed disabled after advancing. The l
 
 After the backend rebase, the lead agent compared the new web room features to the native room. It reused the web reward count service in the REST response and implemented the native wall switch using ArkUI Canvas and local Preferences. A test fixture initially unlocked rewards for two NGOs, so the new API test now uses a donor supporting WWF only. Clean local D1 migrations, API tests, emulator controls and screenshots verified the behavior. [Verification report](TEST_REPORT.md)
 
+For the handset, the owner registered the device and requested the Huawei debug certificate and profile. The lead agent matched both to the local signing key and device, signed and verified the build in Docker, installed it over the existing loopback USB HDC server and confirmed launch. Device identifiers and signing files are excluded from version control. [Verification report](TEST_REPORT.md)
+
 ### Ideation and architecture
 
 The original team built a recurring-giving experience around a warm, customizable cabin. Codex mapped existing donor and NGO routes and chose Unification as the lead theme. The same account carries the cabin and impact history between web and native. The Impact postcard adds a user-controlled, portable artifact using the operating system.
