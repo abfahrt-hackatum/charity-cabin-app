@@ -156,7 +156,7 @@ export struct Vinyl {
       } else if (balance < entry.price) {
         ActionButton({ label: 'Need ' + glimmerCount(entry.price - balance) + ' more', active: false })
       } else {
-        Text('You’ll have ' + glimmerCount(balance - entry.price) + ' left.')
+        Text(glimmerCount(balance - entry.price) + ' available to spend after buying.')
           .fontFamily(Theme.bodyFont).fontColor(Theme.sage).fontSize(14)
         ActionButton({ label: 'Buy for ' + glimmerCount(entry.price), testId: 'confirm-vinyl-purchase', active: !this.state.busy,
           onAction: () => { void this.buy(entry); } })
@@ -200,7 +200,7 @@ export struct Vinyl {
               } else {
                 Text('Records from the NGOs you support.').fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(15)
                 if (this.data.wallet.claimable > 0) {
-                  Text('Includes ' + glimmerCount(this.data.wallet.claimable) + ' collected when you buy.')
+                  Text('Includes ' + glimmerCount(this.data.wallet.claimable) + ' that are collected only if needed.')
                     .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(14)
                 }
                 if (this.data.store.length === 0) {

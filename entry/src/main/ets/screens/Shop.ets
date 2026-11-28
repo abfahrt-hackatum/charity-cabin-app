@@ -105,7 +105,7 @@ export struct Shop {
               GlimmerBalance({ balance: this.data.wallet.spendable })
             }.width('100%')
             if (this.data.wallet.claimable > 0) {
-              Text('Includes ' + glimmerCount(this.data.wallet.claimable) + ' collected when you buy.')
+              Text('Includes ' + glimmerCount(this.data.wallet.claimable) + ' that are collected only if needed.')
                 .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(14)
             }
             if (this.data.offers.length === 0) {
@@ -221,7 +221,7 @@ export struct OfferPreview {
       }
       ActionButton({ label: 'Need ' + glimmerCount(data.item.price - data.wallet.spendable) + ' more', active: false })
     } else {
-      Text('You’ll have ' + glimmerCount(data.wallet.spendable - data.item.price) + ' left.')
+      Text(glimmerCount(data.wallet.spendable - data.item.price) + ' available to spend after buying.')
         .fontFamily(Theme.bodyFont).fontColor(Theme.sage).fontSize(14)
       ActionButton({ label: 'Buy and place', active: !this.state.busy, testId: 'buy-and-place',
         onAction: () => { void this.purchase(data.item); } })
