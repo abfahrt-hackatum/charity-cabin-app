@@ -24,7 +24,7 @@
 ## Intended user flow
 
 1. Open Charity Cabin on the Oniro phone and sign in with a local demo donor account.
-2. Use the native Cabin to view and collect available Glimmers.
+2. Pinch to zoom the native Cabin, pan from a furnishing, tap it to view details, then reset the view. Collect available Glimmers.
 3. Preview an affordable Shop furnishing and buy it with Glimmers.
 4. Reload the corresponding web Cabin to see the same furniture and balance.
 5. Open Impact and the native postcard preview, save it through the system's file picker, and open the PNG from Files. Use system pasteboard to hand off the text summary when a PNG destination is unavailable.
@@ -33,6 +33,7 @@
 
 - [x] The signed package installs and opens on the declared Oniro emulator; see [TEST_REPORT.md](TEST_REPORT.md).
 - [x] Native sign-in loads API-backed donor state and restores the session after force-stop/relaunch.
+- [x] Cabin pinch zoom, pan from an item without selecting it, tap-to-open item details and pinch reset work on the Oniro emulator.
 - [ ] A visual web reload after the native furnishing purchase is still needed. The API integration suite verifies consistent shared-service/D1 state, but the host browser UI was unavailable for a post-purchase capture.
 - [x] The postcard PNG was saved by the system picker to Downloads and visible in Files; no third-party share URL is created.
 - [x] Cancelling the system file picker returned to the postcard preview with both actions available and no crash; the summary was copied and pasted into Notepad.

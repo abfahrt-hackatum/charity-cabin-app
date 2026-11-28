@@ -11,7 +11,7 @@ Target roughly 90 seconds for the core recording. The participant owns the offic
 | Time | On screen | Narration |
 | --- | --- | --- |
 | 0–10 sec | Start on the native Oniro cabin with the browser nearby. | “This is Charity Cabin running natively on Oniro. I’m using a local demo donor account. Monthly gifts are simulated and no money moves.” |
-| 10–35 sec | Collect available Glimmers. Open Shop, preview an affordable item and buy it. Return to the cabin and show the new furnishing. | “Giving earns Glimmers over time. I can collect them and use them to add something to my room.” |
+| 10–35 sec | Collect available Glimmers. Pinch-zoom the cabin, pan beginning on a furnishing and tap the same item to show its details. Open Shop, preview an affordable item and buy it; return to the room. | “I can look around the room, even when I start my drag on a furnishing. A tap still opens its details. Giving earns Glimmers I can spend to add something.” |
 | 35–50 sec | Refresh the same donor's web cabin. Show the item, balance or both. | “The web and phone share the same Charity Cabin account. This purchase changed both because they use the same backend.” |
 | 50–75 sec | Open Impact and the postcard. Press the PNG action, choose a destination in the system file picker and open the image in Files. | “I can take the cabin and a small impact summary outside the app. Oniro renders the card and gives me control over where it goes.” |
 | 75–90 sec | Hold on the postcard or the native preview. | “The web cabin and giving model were already here. We built the native app, the REST integration and the system postcard handoff for the challenge.” |
