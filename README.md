@@ -124,6 +124,6 @@ AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WO
 
 - Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- Share-slider interaction, 7/30-day demo-time jumps and system permission-denial recovery are not fully exercised on device. Mochi tap feedback follows the system animation-reduction setting and passed Hypium with it enabled and disabled; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap and zoom reset are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
+- The native share sliders now save and reload through the API, and the 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting and passed Hypium with it enabled and disabled; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade and zoom reset are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
 - Testing used an emulator, not a physical Huawei or Oniro handset.
 - The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.

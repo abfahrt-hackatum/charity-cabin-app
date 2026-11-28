@@ -100,5 +100,35 @@ export default function indexTest() {
       await driver.waitForComponent(ON.id('cabin-item-mochi-happy'), 1500);
       await driver.waitForComponent(ON.id('cabin-item-mochi'), 3000);
     })
+
+    it('settingsGivingSliderRespondsToNativeDrag', 0, async () => {
+      const driver = Driver.create();
+      await driver.waitForComponent(ON.id('cabin-settings'), 8000);
+      await (await driver.findComponent(ON.id('cabin-settings'))).click();
+      await driver.waitForComponent(ON.id('allocation-wwf'), 5000);
+      await driver.waitForComponent(ON.text('40%'), 3000);
+
+      const slider = await driver.findComponent(ON.id('allocation-wwf'));
+      const bounds = await slider.getBounds();
+      const width = bounds.right - bounds.left;
+      const y = Math.round((bounds.top + bounds.bottom) / 2);
+      // Slider's painted track leaves thumb insets inside its ArkUI bounds.
+      const startX = Math.round(bounds.left + width * 0.408);
+      const endX = Math.round(bounds.left + width * 0.582);
+      const drag = PointerMatrix.create(1, 6);
+      for (let index = 0; index < 6; index++) {
+        const x = Math.round(startX + (endX - startX) * index / 5);
+        drag.setPoint(0, index, { x: x, y: y });
+      }
+      expect(await driver.injectMultiPointerAction(drag)).assertEqual(true);
+      await driver.waitForComponent(ON.text('60%'), 3000);
+      await driver.waitForComponent(ON.text('13%'), 3000);
+      await (await driver.findComponent(ON.id('save-demo-gift'))).click();
+      await driver.waitForComponent(ON.text('Monthly gift saved.'), 5000);
+      // End-of-gesture normalization settles at the slider's final touch value;
+      // assert the server-read values after save rather than the transient peak.
+      await driver.waitForComponent(ON.text('56%'), 5000);
+      await driver.waitForComponent(ON.text('14.7%'), 5000);
+    })
   })
 }
