@@ -7,7 +7,7 @@ Recorded 2026-11-28 against local synthetic data. Results apply to the independe
 | Item | Validated value |
 | --- | --- |
 | Backend | `../charity_cabin`, branch `feat/rest-api`, commit [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) |
-| Native source revision | To be filled after the initial validated native implementation commit; that commit contains the ArkTS/ArkUI sources used below. A later submission-doc commit contains only documentation and evidence updates. |
+| Native source revision | `d497bf08475d160006e4038395c21f460241ab09` on `feat/oniro-native`; this commit contains the ArkTS/ArkUI sources used below. The later audit-record commit will contain documentation only. |
 | Backend dependencies | Node/npm lockfile installation; Vite 8.4.0, Wrangler 4.169.0 |
 | Native build | Oniro App Builder 0.23.0; OpenHarmony SDK 6.1.0.31 / API 23; command-line tools 5.1.0.840; Hvigor 5.18.5; Java 17.0.21.1 |
 | Runtime | Oniro x86_64 v7.0.4, OpenHarmony 7.0.0.39 / API 26; QEMU 7.2.22, 3 vCPUs, 2560 MiB, 432×864; KVM confirmed with `-enable-kvm -cpu host` and open `/dev/kvm` descriptors |
@@ -76,7 +76,7 @@ All mutations used the isolated development database. There were no real donatio
 | SDK/target | OpenHarmony SDK `6.1.0.31`, compile API 23, compatible minimum API 20, target API 23 |
 | Validated runtime | Oniro emulator v7.0.4 / OpenHarmony 7.0.0.39 API 26, x86_64 QEMU with KVM |
 | Backend commit | `8845e6d1f554fb54cd66e2e16f0928f04977ad5e` on `feat/rest-api` |
-| Native source commit | To be filled immediately after committing the validated ArkTS/ArkUI source. A later documentation-only revision will update this row. |
+| Native source commit | `d497bf08475d160006e4038395c21f460241ab09` on `feat/oniro-native` |
 | Install | `scripts/dev install dist/charity-cabin.hap` |
 | Launch/smoke | `scripts/dev launch --smoke` |
 
