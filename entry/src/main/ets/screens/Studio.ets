@@ -280,7 +280,9 @@ export struct Studio {
           this.secondary('Edit reward', () => this.openReward(reward.id))
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       }.width('100%').padding(14).borderRadius(16).backgroundColor(Theme.paper)
-    }, (reward: StudioRewardSummary): string => reward.id)
+    // Recreate the row when mutable DTO fields change after a save; keyed rows otherwise retained stale text.
+    }, (reward: StudioRewardSummary): string => [reward.id, reward.name, reward.requiredMonths,
+      reward.price, reward.active, reward.owners, reward.thumbUrl, reward.url].join('|'))
   }
 
   @Builder
