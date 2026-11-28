@@ -12,7 +12,7 @@ Recorded 2026-11-28 and 2026-11-29 against local synthetic data. Results apply t
 | Native build | Oniro App Builder 0.23.0; OpenHarmony SDK 6.1.0.31 / API 23; command-line tools 5.1.0.840; Hvigor 5.18.5; Java 17.0.21.1 |
 | Runtime | Oniro x86_64 v7.0.4, OpenHarmony 7.0.0.39 / API 26; QEMU 7.2.22, 3 vCPUs, 2560 MiB, 432×864; KVM confirmed with `-enable-kvm -cpu host` and open `/dev/kvm` descriptors |
 | Network | The fresh rebase fixture ran at `127.0.0.1:5174`. The private bridge connected the emulator origin `10.0.2.2:5173` to that backend. Health returned HTTP 200. |
-| Data and payments | `.wrangler/native-demo` local D1/R2 and seed accounts. No production service, production database, real donation or Stripe transaction was used. |
+| Data and payments | All account, giving and purchase checks used local D1/R2 and synthetic accounts. The deployed Worker was checked only through its read-only health endpoint. |
 
 ## Web baseline and backend results
 
@@ -98,7 +98,7 @@ The local `dist/charity-cabin-rehearsal.mp4` is a captioned edit of live emulato
 ## Remaining verification and submission actions
 
 - Physical Huawei check reached a HarmonyOS 7/API 26 handset over USB. It rejected the installed candidate with `9568393: verify code signature failed`. The same HAP installed on Oniro. A handset signing profile and successful launch remain outstanding. [Huawei Bundle Manager error reference](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/bm-tool/)
-- The supplied HTTPS Worker initially returned HTTP 503. After the owner reported the deployment fix, a new read-only check returned HTTP 200 with `{"status":"ok"}`. The deployed base is `ecbfd51`; the subsequent room badge API commit was verified locally.
+- The deployed HTTPS Worker initially returned HTTP 503. After the deployment fix, its health endpoint returned HTTP 200. On the current HAP, **Server connection** accepted the HTTPS origin after its own health request and showed sign-in. The emulator returned to the private local demo origin afterward. The deployed base is `ecbfd51`. The subsequent room badge API commit was verified locally.
 
 - Exercise permission-denial/recovery states for the system picker; picker cancellation was verified on the final emulator HAP.
 - Stripe test secrets and a compatible Stripe webhook environment were not available; live/hosted checkout was intentionally not exercised.

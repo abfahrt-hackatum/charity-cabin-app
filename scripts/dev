@@ -38,6 +38,7 @@ sync_project() {
   tar --format=pax --exclude=build --exclude=oh_modules --exclude=.hvigor \
     --exclude=.preview --exclude=.cxx --exclude=.git --exclude=signatures \
     --exclude=local.properties --exclude='.env*' --exclude='*.p12' --exclude='*.p7b' \
+    --exclude='*.cer' --exclude='*.csr' \
     -cf - "${source[@]}" | inside /state/sync-project
 }
 

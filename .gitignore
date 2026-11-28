@@ -11,6 +11,8 @@
 **/.cxx/
 *.p12
 *.p7b
+*.cer
+*.csr
 *.jks
 *.keystore
 .env
