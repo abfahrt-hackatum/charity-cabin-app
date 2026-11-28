@@ -1,7 +1,10 @@
 import { accessibility } from '@kit.AccessibilityKit';
+import { common } from '@kit.AbilityKit';
+import { preferences } from '@kit.ArkData';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
 import { Theme } from './Theme';
+import { CabinLight } from './CabinLight';
 
 const WIDTH: number = 1798;
 const HEIGHT: number = 1876;
@@ -54,6 +57,8 @@ export struct CabinScene {
   @Local private moveY: number = 0;
   @Local private mochiPose: number = 0;
   @Local private reduceMotion: boolean = false;
+  @Local private night: boolean = false;
+  private roomPreferences?: preferences.Preferences;
   private suppressNextClick: boolean = false;
   private mochiTimer: number = -1;
   private motionListenerRegistered: boolean = false;
@@ -73,6 +78,13 @@ export struct CabinScene {
   aboutToAppear(): void {
     if (!this.interactive) {
       return;
+    }
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      this.roomPreferences = preferences.getPreferencesSync(context, { name: 'charity_cabin_room' });
+      this.night = this.roomPreferences.getSync('night', false) === true;
+    } catch (_) {
+      // The switch still works for this visit if Preferences is unavailable.
     }
     try {
       this.reduceMotion = accessibility.isAnimationReduceEnabledSync();
@@ -117,6 +129,35 @@ export struct CabinScene {
         this.mochiTimer = -1;
       }, 150);
     }, 120);
+  }
+
+  private async toggleLights(): Promise<void> {
+    this.night = !this.night;
+    try {
+      this.roomPreferences?.putSync('night', this.night);
+      await this.roomPreferences?.flush();
+    } catch (_) {
+      // Leave the visible state usable even if the device cannot persist it.
+    }
+  }
+
+  @Builder
+  lightSwitch() {
+    Button({ type: ButtonType.Normal }) {
+      Column() {
+        Column()
+          .width(6).height(7).borderRadius(2)
+          .backgroundColor(this.night ? '#FFCF80' : '#FFFFF3')
+      }.width(13).height(19).borderRadius(3).backgroundColor(this.night ? '#493B4A' : '#AB7648')
+        .border({ width: 1, color: '#734D39' })
+        .justifyContent(this.night ? FlexAlign.End : FlexAlign.Start)
+        .alignItems(HorizontalAlign.Center).padding(2)
+    }
+    .id(this.night ? 'cabin-lights-off' : 'cabin-lights-on')
+    .width(44).height(44).position({ x: '1%', y: '48%' })
+    .backgroundColor(Color.Transparent)
+    .accessibilityText(this.night ? 'Turn cabin lights on' : 'Turn cabin lights off')
+    .onClick(() => { void this.toggleLights(); })
   }
 
   private toggleZoom(): void {
@@ -238,6 +279,12 @@ export struct CabinScene {
             this.platter(layer.vinyl)
           }
         }, (layer: RoomLayer) => layer.id + layer.url)
+        if (this.interactive && this.night) {
+          CabinLight({ layers: this.layers })
+        }
+        if (this.interactive) {
+          this.lightSwitch()
+        }
         if (this.showUpgradeBadges) {
           ForEach(this.layers.filter((layer: RoomLayer) => layer.upgrade?.next?.ready &&
             (layer.upgrade?.next?.cost ?? Infinity) <= this.spendable), (layer: RoomLayer) => {

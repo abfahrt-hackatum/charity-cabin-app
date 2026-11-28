@@ -61,6 +61,21 @@ export struct Cabin {
     }, this.onSessionExpired);
   }
 
+  private badgeCount(route: string): number {
+    if (route === 'shop') {
+      return this.data?.unlockedRewards ?? 0;
+    }
+    return route === 'impact' ? (this.data?.unreadNews ?? 0) : 0;
+  }
+
+  private navigationLabel(text: string, route: string): string {
+    const count = this.badgeCount(route);
+    if (count === 0) {
+      return text;
+    }
+    return route === 'shop' ? text + ' (' + count + ' unlocked)' : text + ' (' + count + ' new)';
+  }
+
   @Builder
   navigationButton(text: string, route: string) {
     Stack() {
@@ -78,15 +93,14 @@ export struct Cabin {
       .backgroundColor(Theme.paper)
       .border({ width: 2, color: Theme.border })
       .shadow({ radius: 5, offsetY: 2, color: '#9A4A2E33' })
-      .accessibilityText(route === 'impact' && (this.data?.unreadNews ?? 0) > 0 ?
-        text + ' (' + this.data?.unreadNews + ' new)' : text)
+      .accessibilityText(this.navigationLabel(text, route))
       .onClick(() => this.onNavigate(route, ''))
-      if (route === 'impact' && (this.data?.unreadNews ?? 0) > 0) {
-        Text((this.data?.unreadNews ?? 0) > 9 ? '9+' : String(this.data?.unreadNews))
-          .id('cabin-unread-news')
+      if (this.badgeCount(route) > 0) {
+        Text(this.badgeCount(route) > 9 ? '9+' : String(this.badgeCount(route)))
+          .id(route === 'shop' ? 'cabin-unlocked-rewards' : 'cabin-unread-news')
           .width(22).height(22).borderRadius(12)
           .fontFamily(Theme.boldFont).fontSize(11).fontColor(Color.White)
-          .backgroundColor(Theme.clay).textAlign(TextAlign.Center)
+          .backgroundColor(route === 'shop' ? Theme.sage : Theme.clay).textAlign(TextAlign.Center)
           .position({ x: 37, y: -3 })
       }
     }.width(60).height(60)

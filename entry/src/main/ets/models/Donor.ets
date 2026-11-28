@@ -85,6 +85,7 @@ export interface RoomUser {
 export interface RoomData {
   layers: RoomLayer[];
   unreadNews: number;
+  unlockedRewards?: number;
   wallet: Wallet;
   clock: Clock | null;
   user: RoomUser;

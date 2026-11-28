@@ -121,6 +121,7 @@ export default function indexTest() {
     it('shopPagerMovesForwardAndBack', 0, async () => {
       const driver = Driver.create();
       await driver.waitForComponent(ON.id('cabin-shop'), 3000);
+      await driver.waitForComponent(ON.id('cabin-unlocked-rewards'), 3000);
       await (await driver.findComponent(ON.id('cabin-shop'))).click();
       await driver.waitForComponent(ON.id('preview-hanging-plant-left'), 4000);
       expect(await (await driver.findComponent(ON.id('offer-previous'))).isEnabled()).assertFalse();
@@ -133,6 +134,15 @@ export default function indexTest() {
       await driver.waitForComponent(ON.id('preview-hanging-plant-left'), 3000);
       expect(await (await driver.findComponent(ON.id('offer-previous'))).isEnabled()).assertFalse();
       await (await driver.findComponent(ON.id('back'))).click();
+    })
+
+    it('switchesCabinLightsOffAndOn', 0, async () => {
+      const driver = Driver.create();
+      await driver.waitForComponent(ON.id('cabin-lights-on'), 3000);
+      await (await driver.findComponent(ON.id('cabin-lights-on'))).click();
+      await driver.waitForComponent(ON.id('cabin-lights-off'), 3000);
+      await (await driver.findComponent(ON.id('cabin-lights-off'))).click();
+      await driver.waitForComponent(ON.id('cabin-lights-on'), 3000);
     })
 
     it('settingsGivingSliderRespondsToNativeDrag', 0, async () => {
