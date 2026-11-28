@@ -147,6 +147,7 @@ The Vite process uses the backend's isolated native-demo mode, local Wrangler D1
 - `@kit.ArkData` Preferences: API origin settings.
 - `@kit.NetworkKit`: HTTP API client.
 - `@kit.ArkUI`: native navigation, gestures, rendering and component snapshot.
+- `@kit.AccessibilityKit`: query and state-change listener for system animation reduction; Mochi uses a still tap acknowledgment when the preference is enabled. The query is available since API 23 and is guarded for the app's API 20 minimum. [Official API reference](https://developer.huawei.com/consumer/en/doc/harmonyos-references/js-apis-accessibility/).
 - `@kit.ImageKit`: PNG encoding.
 - `@kit.CoreFileKit` picker and file I/O: `DocumentViewPicker` user-selected PNG destination and Studio image selection.
 - `@kit.Pasteboard`: explicit impact summary copy.
