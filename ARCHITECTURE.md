@@ -25,10 +25,10 @@ The native and web clients are independent applications over one backend and exi
 
 | Repository | Responsibility | Branch | Tested revision |
 | --- | --- | --- | --- |
-| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `4a04dacab7cdd60808cb4a9ae1aa028ea0ad0946` contains the tested native sources; audit docs may advance `HEAD` |
+| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `af366f9b5465e5c6e22271988e7bf731278802cb` contains the tested native sources; audit docs may advance `HEAD` |
 | [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin) | Existing SvelteKit web app, shared business services, REST API, D1/R2, API tests and OpenAPI | `feat/rest-api` | [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) |
 
-The repositories are separate Git histories, with no submodule. Reproduction uses two ordinary checkouts. Every backend change stays on `feat/rest-api`; nothing is merged into `main` or pushed by this workflow. The validated commits are local and currently unpublished, so the commit link resolves only after the owner pushes the branch. Until then, the verified developer setup uses the documented sibling checkout.
+The repositories are separate Git histories, with no submodule. Reproduction uses two ordinary checkouts. Every backend change stays on `feat/rest-api`. The validated backend revision was confirmed on the remote branch with collaborator access. The native branch is local and public visibility is pending. [Developer setup](DEV_SETUP.md)
 
 The owner identified the donor-facing `/room` view as the priority for the submission. The current native NGO Studio is retained as an optional route; the backend also retains the NGO API needed by the existing web product.
 

@@ -57,7 +57,7 @@ The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/AP
 This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
 
 - Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `4a04dacab7cdd60808cb4a9ae1aa028ea0ad0946` on `feat/oniro-native`.
+- Tested native source revision: `af366f9b5465e5c6e22271988e7bf731278802cb` on `feat/oniro-native`.
 - Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
 - Tested backend commit: [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) on `feat/rest-api`.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -66,7 +66,7 @@ This repository owns the native app, Docker toolchain, device tests, evidence an
 
 The app asks for a server origin on its connection screen. The emulator default is `http://10.0.2.2:5173`, which reaches the private local bridge; released devices should use a public HTTPS origin. The origin is validated and saved on-device. No machine-specific host address is baked into the UI flow.
 
-The native and backend commits are prepared locally and have not been pushed. The public commit links above will resolve once the owner publishes both branches. Until then, use the two existing local repositories (documented in [DEV_SETUP.md](DEV_SETUP.md)); a clean public clone cannot obtain the tested backend revision yet. Publication remains an owner action.
+The tested backend revision is available on the remote `feat/rest-api` branch to collaborators with access. The native branch is local. Both repositories returned 404 to an unauthenticated GitHub API request. Public access remains an owner action. [Developer setup](DEV_SETUP.md)
 
 ## Development setup
 
@@ -117,10 +117,11 @@ Observed during development on the Oniro x86_64 emulator and SDK 6.1:
 - ArkUI component capture plus Image Kit produced a PNG that the OpenHarmony `DocumentViewPicker` saved to Downloads. The file was visible in Files, and the pasteboard summary was readable in Notepad. These APIs gave the native app a concrete system handoff without broad storage permission.
 - The Oniro API 26 TestKit driver found the visible brand text, but its ArkUI `Component.getText()` returned `null`. Removing the redundant text getter and asserting visibility through `waitForComponent` made the launch test reliable. This workaround is specific to the observed emulator/TestKit behavior.
 - The API 23 SDK's bundled offline signing profile reported a validity end date in 2023; `oniro-app app verify` still reported the HAP signature valid and the emulator installed the package. This development profile is suitable only for the local verification performed here. The release process needs a current submission-appropriate signing identity.
+- A Huawei phone running HarmonyOS 7/API 26 connected over HDC USB. It rejected the emulator HAP with `9568393` during code signature verification. Huawei documents signing an unsigned HAP with a developer certificate and a debug profile that includes the phone. [Huawei CLI signing guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-command-line-building-app/)
 - A single-stream emulator archive download ran at roughly 0.2–0.4 MB/s. A Docker-local range download with the release SHA-256 verified the same official archive, after which the official emulator installer accepted it. The download workaround and checksum are in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md).
 - Hvigor reports a duplicate `start_window_background` test resource and two possible-throw warnings in test-only artwork checks; the native test suite passes. The ArkTS linter also emits one INTERNET permission diagnostic although the module manifest declares `ohos.permission.INTERNET`.
 
-The measured setup and complete logs are documented in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md). These are development observations, not claims about physical HarmonyOS devices; no physical device was available in this validation.
+The measured setup and phone installation attempt are documented in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md) and [TEST_REPORT.md](TEST_REPORT.md). Runtime validation was performed on the Oniro emulator.
 
 ## AI and submission transparency
 
@@ -130,6 +131,6 @@ AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WO
 
 - Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- The share sliders save and reload through the API. The current suite passed all 11 tests using a 25-second case limit. The new room badge check confirms that visiting Impact clears the unread badge on return. The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
-- Testing used an emulator, not a physical Huawei or Oniro handset.
+- The share sliders save and reload through the API. The current suite passed all 12 tests using a 25-second case limit. The new room badge check confirms that visiting Impact clears the unread badge on return. The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
+- Runtime testing used the Oniro emulator. Physical Huawei installation reached the handset and is blocked on code signing.
 - The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.

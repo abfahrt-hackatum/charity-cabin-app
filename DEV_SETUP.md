@@ -1,6 +1,6 @@
 # Development setup
 
-Charity Cabin builds inside Docker. Its independent [SvelteKit repository](https://github.com/abfahrt-hackatum/charity-cabin) supplies the web app, the REST API, and the development data. The tested `feat/rest-api` revision is listed in [ARCHITECTURE.md](ARCHITECTURE.md). The commits are prepared locally and have not been pushed, so the exact SHA is not available from a public clone yet. The currently verified setup uses the existing checkouts at this repository and `../charity_cabin`; once the owner publishes the backend branch, a separate checkout can use the clone command below. Both checkouts can be anywhere on the same Linux machine. Commands below use sibling directories for convenience.
+Charity Cabin builds inside Docker. Its independent SvelteKit repository supplies the web app, the REST API and development data. A collaborator with access can use the backend clone command below. Both checkouts can be anywhere on the same Linux machine. Commands use sibling directories for convenience. [Tested revisions](ARCHITECTURE.md)
 
 ## Prerequisites
 
@@ -51,10 +51,10 @@ scripts/dev artifact
 sha256sum dist/charity-cabin.hap
 scripts/dev install dist/charity-cabin.hap
 scripts/dev launch --smoke
-scripts/dev test
+scripts/dev test --timeout 25000
 ```
 
-The Hypium suite's cabin, Impact and Settings journeys need a signed-in demo donor and seeded cabin data on the emulator. From the backend checkout, reset the fixture with `npx wrangler d1 execute DB --local --persist-to .wrangler/native-demo --file scripts/demo-reset.sql`. Start the app with the backend and bridge up, sign in with the documented donor if needed, and check that the cabin shows two unread posts. Then run `scripts/dev test --timeout 25000`. The suite marks the synthetic news as read and changes the synthetic giving split. Reset the isolated fixture before each repeat and before handing over the emulator, then force-stop and relaunch Charity Cabin. Native unit and Studio artwork tests do not need a donor session.
+The Hypium suite's cabin, Shop, Impact and Settings journeys need a signed-in demo donor and seeded cabin data on the emulator. From the backend checkout, reset the fixture with `npx wrangler d1 execute DB --local --persist-to .wrangler/native-demo --file scripts/demo-reset.sql`. Start the app with the backend and bridge up, sign in with the documented donor if needed, and check that the cabin shows two unread posts. Then run `scripts/dev test --timeout 25000`. The suite marks the synthetic news as read and changes the synthetic giving split. Reset the isolated fixture before each repeat and before handing over the emulator, then force-stop and relaunch Charity Cabin. Native unit and Studio artwork tests do not need a donor session.
 
 `build` and `test` perform offline OpenHarmony developer signing automatically when the workspace needs it. `scripts/dev sign` runs the signing step explicitly. The host checkout keeps its unsigned `build-profile.json5`. The signed profile and SDK developer material live in Docker's `workspace` volume. The SDK’s `pki_internal` profile is intended for OpenHarmony development. On the validated emulator the SDK profile’s 2023 validity date is informational, and the verified signed HAP installs successfully. `scripts/dev verify dist/charity-cabin.hap` reports the artifact's signature, bundle, and profile. `artifact` exports the signed HAP from the workspace into `dist/`. `test` uses Oniro's Hypium runner and installs the test HAP as needed. After testing, install and launch the exported release candidate again if the goal is to verify the exact delivered file.
 
@@ -86,6 +86,17 @@ socat TCP4-LISTEN:55901,bind=127.0.0.1,reuseaddr EXEC:'./scripts/dev vnc-stdio'
 ## VS Code
 
 Open this checkout and run **Tasks: Run Task**. Tasks cover ArkTS checks, signed builds, the native test suite, installation, and smoke launch. **Run Build Task** runs the signed build. Use the script commands to start the container, emulator and backend proxy first.
+
+## Huawei handset signing
+
+The Oniro offline signing profile works on the project emulator. A Huawei HarmonyOS 7/API 26 handset rejected it at install with `9568393`. For an owner-approved physical device build, use a Huawei developer certificate and matching profile for `org.charitycabin.app`, with the handset registered for a debug profile. Keep the signing files and passwords outside Git. The unsigned input comes from the same Docker build.
+
+```bash
+umask 077
+docker compose exec -T oniro cat /workspace/entry/build/default/outputs/default/entry-default-unsigned.hap > dist/charity-cabin-unsigned.hap
+```
+
+Use the HarmonyOS CLI signing tool inside Docker with the developer's signing material. Install the resulting HAP using HDC, then set the HTTPS API origin under **Server connection**. Check that its `/api/v1/health` returns 200 before signing in. [Huawei signing guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-command-line-building-app/)
 
 ## Troubleshooting and cleanup
 
