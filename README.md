@@ -51,7 +51,7 @@ The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/AP
 This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
 
 - Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `7fd4cc617f8c6a5e77d919465d4d913508645277` on `feat/oniro-native`.
+- Tested native source revision: `aa34179d6bd5452e777abff53a90514874f7ce04` on `feat/oniro-native`.
 - Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
 - Tested backend commit: [`8845e6d1f554fb54cd66e2e16f0928f04977ad5e`](https://github.com/abfahrt-hackatum/charity-cabin/commit/8845e6d1f554fb54cd66e2e16f0928f04977ad5e) on `feat/rest-api`.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
