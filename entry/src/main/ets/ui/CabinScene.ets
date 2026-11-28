@@ -1,3 +1,4 @@
+import { accessibility } from '@kit.AccessibilityKit';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
 import { Theme } from './Theme';
@@ -51,11 +52,72 @@ export struct CabinScene {
   @Local private zoom: number = 1;
   @Local private moveX: number = 0;
   @Local private moveY: number = 0;
-  @Local private mochiWave: boolean = false;
+  @Local private mochiPose: number = 0;
+  @Local private reduceMotion: boolean = false;
   private suppressNextClick: boolean = false;
+  private mochiTimer: number = -1;
+  private motionListenerRegistered: boolean = false;
   private startZoom: number = 1;
   private startX: number = 0;
   private startY: number = 0;
+
+  private onAnimationReductionChanged = (enabled: boolean): void => {
+    this.reduceMotion = enabled;
+    if (enabled) {
+      clearTimeout(this.mochiTimer);
+      this.mochiTimer = -1;
+      this.mochiPose = 0;
+    }
+  }
+
+  aboutToAppear(): void {
+    if (!this.interactive) {
+      return;
+    }
+    try {
+      this.reduceMotion = accessibility.isAnimationReduceEnabledSync();
+    } catch (_) {
+      // API 20 devices do not expose the API 23 animation-reduction query.
+      this.reduceMotion = false;
+    }
+    try {
+      accessibility.onAnimationReduceStateChange(this.onAnimationReductionChanged);
+      this.motionListenerRegistered = true;
+    } catch (_) {
+      this.motionListenerRegistered = false;
+    }
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.mochiTimer);
+    this.mochiTimer = -1;
+    if (this.motionListenerRegistered) {
+      try {
+        accessibility.offAnimationReduceStateChange(this.onAnimationReductionChanged);
+      } catch (_) {
+        // The cabin is leaving the tree; an unavailable observer cannot block navigation.
+      }
+      this.motionListenerRegistered = false;
+    }
+  }
+
+  private reactToMochiTap(): void {
+    clearTimeout(this.mochiTimer);
+    if (this.reduceMotion) {
+      // Keep a static, time-limited acknowledgment when animation reduction is enabled.
+      this.mochiPose = 1;
+      this.mochiTimer = setTimeout(() => { this.mochiPose = 0; }, 900);
+      return;
+    }
+    this.getUIContext().animateTo({ duration: 110, curve: Curve.EaseOut }, () => { this.mochiPose = 1; });
+    this.mochiTimer = setTimeout(() => {
+      this.getUIContext().animateTo({ duration: 140, curve: Curve.EaseInOut }, () => { this.mochiPose = 2; });
+      this.mochiTimer = setTimeout(() => {
+        this.getUIContext().animateTo({ duration: 170, curve: Curve.EaseOut }, () => { this.mochiPose = 0; });
+        this.mochiTimer = -1;
+      }, 150);
+    }, 120);
+  }
 
   private toggleZoom(): void {
     this.zoom = this.zoom > 1 ? 1 : 1.75;
@@ -98,7 +160,11 @@ export struct CabinScene {
       .width('100%')
       .height('100%')
       .objectFit(ImageFit.Fill)
-      .scale({ x: layer.id === 'mochi' && this.mochiWave ? 1.17 : 1, y: layer.id === 'mochi' && this.mochiWave ? 0.87 : 1 })
+      .scale({
+        x: layer.id === 'mochi' ? (this.mochiPose === 1 ? 1.14 : (this.mochiPose === 2 ? 0.92 : 1)) : 1,
+        y: layer.id === 'mochi' ? (this.mochiPose === 1 ? 0.88 : (this.mochiPose === 2 ? 1.12 : 1)) : 1
+      })
+      .translate({ x: 0, y: layer.id === 'mochi' && this.mochiPose === 2 ? -7 : 0 })
       .shadow({ radius: this.selected === layer.id ? 12 : 0, color: '#CCF2B544', offsetY: 1 })
       .onComplete(() => this.onMediaLoad(layer.id))
       .onError(() => this.onMediaError(layer.id))
@@ -109,7 +175,7 @@ export struct CabinScene {
       return;
     }
     if (layer.id === 'mochi') {
-      this.mochiWave = !this.mochiWave;
+      this.reactToMochiTap();
     } else {
       this.onSelect(layer.id);
     }
@@ -124,8 +190,9 @@ export struct CabinScene {
       .width(xPercent(layer.box.w))
       .height(yPercent(layer.box.h))
       .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
-      .id('cabin-item-' + layer.id)
-      .accessibilityText(layer.name)
+      .id('cabin-item-' + layer.id + (layer.id === 'mochi' && this.mochiPose > 0 ? '-happy' : ''))
+      .accessibilityText(layer.id === 'mochi' && this.mochiPose > 0
+        ? (this.reduceMotion ? 'Mochi smiles without movement' : 'Mochi is bouncing happily') : layer.name)
       .accessibilityLevel('yes')
       .hitTestBehavior(HitTestMode.Default)
       .parallelGesture(PanGesture({ fingers: 1 })
@@ -141,8 +208,11 @@ export struct CabinScene {
       .width(xPercent(layer.box.w))
       .height(yPercent(layer.box.h))
       .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
-      .id(this.interactive ? 'cabin-item-' + layer.id : '')
-      .accessibilityText(layer.name)
+      .id(this.interactive
+        ? 'cabin-item-' + layer.id + (layer.id === 'mochi' && this.mochiPose > 0 ? '-happy' : '')
+        : '')
+      .accessibilityText(layer.id === 'mochi' && this.mochiPose > 0
+        ? (this.reduceMotion ? 'Mochi smiles without movement' : 'Mochi is bouncing happily') : layer.name)
       .accessibilityLevel(this.interactive ? 'yes' : 'no')
       .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
       .onClick(() => {

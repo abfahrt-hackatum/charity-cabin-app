@@ -92,5 +92,13 @@ export default function indexTest() {
       const restored = await (await driver.findComponent(ON.id('cabin-item-bookshelf'))).getBounds();
       expect(Math.abs((restored.right - restored.left) - (before.right - before.left)) < 4).assertTrue();
     })
+
+    it('mochiTapAcknowledgesAndReturnsToRest', 0, async () => {
+      const driver = Driver.create();
+      await driver.waitForComponent(ON.id('cabin-item-mochi'), 8000);
+      await (await driver.findComponent(ON.id('cabin-item-mochi'))).click();
+      await driver.waitForComponent(ON.id('cabin-item-mochi-happy'), 1500);
+      await driver.waitForComponent(ON.id('cabin-item-mochi'), 3000);
+    })
   })
 }
