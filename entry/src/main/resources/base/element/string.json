@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Charity Cabin donor and NGO app"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Open Charity Cabin"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Charity Cabin"
+    }
+  ]
+}

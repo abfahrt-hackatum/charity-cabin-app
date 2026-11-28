@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+incoming=$(mktemp -d)
+trap 'rm -rf -- "$incoming"' EXIT
+tar -xf - -C "$incoming"
+
+signature_input=$(cd "$incoming" && sha256sum build-profile.json5 AppScope/app.json5)
+if [[ ! -f /workspace/.signing-input || $signature_input != "$(cat /workspace/.signing-input)" ]]; then
+  cp -- "$incoming/build-profile.json5" /workspace/build-profile.json5
+  rm -rf /workspace/signatures
+  printf '%s\n' "$signature_input" > /workspace/.signing-input
+fi
+
+dependency_input=$(cd "$incoming" && find . -type f \
+  \( -name oh-package.json5 -o -name oh-package-lock.json5 \) -print0 | sort -z | xargs -0 sha256sum)
+if [[ ! -f /workspace/.dependency-input || $dependency_input != "$(cat /workspace/.dependency-input)" ]]; then
+  rm -rf /workspace/oh_modules /workspace/entry/oh_modules
+  rm -f /workspace/oh-package-lock.json5 /workspace/entry/oh-package-lock.json5
+  printf '%s\n' "$dependency_input" > /workspace/.dependency-input
+fi
+
+rsync -a --delete \
+  --exclude /build-profile.json5 --exclude /.signing-input --exclude /.dependency-input --exclude /signatures \
+  --exclude /local.properties --exclude .hvigor --exclude .preview --exclude .cxx \
+  --exclude build --exclude oh_modules --exclude oh-package-lock.json5 \
+  "$incoming/" /workspace/
+for directory in . entry; do
+  if [[ -f "$incoming/$directory/oh-package-lock.json5" ]]; then
+    rsync -a "$incoming/$directory/oh-package-lock.json5" "/workspace/$directory/"
+  fi
+done

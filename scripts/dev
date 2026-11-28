@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$repo"
+compose=(docker compose --project-directory "$repo" -f "$repo/compose.yaml")
+accel=tcg
+if [[ ${CHARITY_ACCEL:-auto} != tcg && -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+  export CHARITY_KVM_GID; CHARITY_KVM_GID=$(stat -c '%g' /dev/kvm)
+  compose+=(-f "$repo/compose.kvm.yaml")
+  accel=kvm
+fi
+if [[ ${CHARITY_ACCEL:-auto} == kvm && $accel != kvm ]]; then
+  echo '/dev/kvm is required by CHARITY_ACCEL=kvm but is inaccessible.' >&2
+  exit 1
+fi
+
+device=127.0.0.1:55556
+hap=/workspace/entry/build/default/outputs/default/entry-default-signed.hap
+
+inside() { "${compose[@]}" exec -T oniro "$@"; }
+cli() { inside oniro-app "$@"; }
+phone() { inside env ONIRO_DEVICE_SERIAL="$device" oniro-app "$@"; }
+
+lock_project() {
+  mkdir -p .oniro-dev
+  exec 9>.oniro-dev/build.lock
+  flock 9
+}
+
+sync_project() {
+  local source=(AppScope entry hvigor build-profile.json5 hvigorfile.ts oh-package.json5)
+  local optional
+  for optional in code-linter.json5 oh-package-lock.json5; do
+    if [[ -f $optional ]]; then source+=("$optional"); fi
+  done
+  inside bash -c 'cat > /state/sync-project && chmod 700 /state/sync-project' < docker/sync-project
+  tar --format=pax --exclude=build --exclude=oh_modules --exclude=.hvigor \
+    --exclude=.preview --exclude=.cxx --exclude=.git --exclude=signatures \
+    --exclude=local.properties --exclude='.env*' --exclude='*.p12' --exclude='*.p7b' \
+    -cf - "${source[@]}" | inside /state/sync-project
+}
+
+stop_backend_proxy() {
+  local pid
+  if [[ -f .oniro-dev/backend-proxy.pid ]]; then
+    pid=$(cat .oniro-dev/backend-proxy.pid)
+    if [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/cmdline ]] && \
+        tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq "$repo/docker/tcp-forward.mjs"; then
+      kill "$pid" 2>/dev/null || true
+    fi
+    rm -f .oniro-dev/backend-proxy.pid
+  fi
+}
+
+start_backend_proxy() {
+  local backend_port=${1:-5173}
+  if [[ ! $backend_port =~ ^[1-9][0-9]{0,4}$ ]] || ((backend_port > 65535)); then
+    echo 'The backend port must be an integer from 1 to 65535.' >&2
+    return 2
+  fi
+  local gateway ip container
+  container=$("${compose[@]}" ps -q oniro)
+  read -r gateway ip < <(docker inspect --format \
+    '{{range .NetworkSettings.Networks}}{{.Gateway}} {{.IPAddress}}{{end}}' "$container")
+  if [[ -z $gateway || -z $ip ]]; then
+    echo 'The Oniro container has no private bridge address. Run scripts/dev up first.' >&2
+    return 1
+  fi
+  lock_project
+  stop_backend_proxy
+  inside pkill -xf 'node /state/tcp-forward.mjs 127.0.0.1 5173 .*' 2>/dev/null || true
+  inside bash -c 'cat > /state/tcp-forward.mjs' < docker/tcp-forward.mjs
+  CHARITY_PROXY_PID_FILE="$repo/.oniro-dev/backend-proxy.pid" \
+    setsid --fork node "$repo/docker/tcp-forward.mjs" "$gateway" 5173 127.0.0.1 "$backend_port" "$ip" \
+    > .oniro-dev/backend-proxy.log 2>&1 < /dev/null 9>&-
+  "${compose[@]}" exec -d oniro node /state/tcp-forward.mjs 127.0.0.1 5173 "$gateway" 5173
+  local status
+  status=$(inside curl --retry 5 --retry-delay 1 --retry-all-errors --max-time 5 -sS \
+    -o /dev/null -w '%{http_code}' http://127.0.0.1:5173/)
+  printf 'Backend route HTTP %s. Emulator origin http://10.0.2.2:5173\n' "$status"
+}
+
+capture() {
+  local destination=$1
+  shift
+  local temporary
+  mkdir -p -- "$(dirname -- "$destination")"
+  temporary=$(mktemp "${destination}.XXXXXX")
+  if "$@" > "$temporary"; then
+    mv -f -- "$temporary" "$destination"
+  else
+    rm -f -- "$temporary"
+    return 1
+  fi
+}
+
+usage() {
+  cat <<'HELP'
+Usage: scripts/dev COMMAND [ARGUMENTS]
+
+  up                      Start the container and pass /dev/kvm when accessible (add --build to refresh)
+  bootstrap               Install OpenHarmony SDK 6.1, tools and the pinned emulator image
+  doctor                  Report versions, emulator state, active QEMU and KVM descriptors
+  emulator start          Start the persistent API 26 guest and wait for full boot
+  emulator status|stop    Inspect or stop the guest, preserving its data
+  emulator reboot         Reboot the guest and wait for the launcher
+  backend-proxy [PORT]    Connect the guest to the existing host-loopback backend (default 5173)
+  sign                    Synchronize sources and apply offline developer signing
+  build [FLAGS]           Synchronize, sign and build the native HAP
+  lint [FLAGS]            Synchronize and run the official SDK-backed ArkTS analyzer
+  test [FLAGS]            Synchronize, sign, build and run Hypium tests
+  verify [HAP]            Verify offline signature on the latest build or a supplied HAP
+  install [HAP]           Install the latest build or the exact supplied local HAP
+  launch [FLAGS]          Launch Charity Cabin, optionally with --smoke or --json
+  artifact [HAP]          Export the signed HAP (default dist/charity-cabin.hap)
+  screenshot [JPEG]       Save a device screenshot (default dist/screen.jpeg)
+  layout [FLAGS]          Dump the UI hierarchy (e.g. --flat)
+  logs [HILOG_FLAGS]      Dump device hilog (e.g. -T CharityCabin)
+  input ...               Inject Oniro CLI touch, keyboard or text input
+  gesture ...             Inject a multi-waypoint gesture
+  cli ...                 Run the official oniro-app CLI inside Docker
+  device-cli ...          Run the official CLI against the project emulator
+  vnc-stdio               Relay the emulator VNC socket on stdin and stdout
+  hdc ...                 Run targeted hdc commands inside Docker
+  down                    Shut down the proxy and container, retaining named volumes
+  clean                   Clean this project's incremental native build outputs
+
+Set CHARITY_ACCEL=tcg to explicitly request software emulation or CHARITY_ACCEL=kvm to require KVM.
+HELP
+}
+
+command=${1:-help}
+if (($#)); then shift; fi
+case "$command" in
+  help|-h|--help) usage ;;
+  up) "${compose[@]}" up -d "$@" ;;
+  bootstrap)
+    lock_project
+    cli sdk install 6.1 & sdk_pid=$!
+    cli cmdtools install & tools_pid=$!
+    cli emulator install --arch x86_64 & emulator_pid=$!
+    result=0
+    wait "$sdk_pid" || result=1
+    wait "$tools_pid" || result=1
+    wait "$emulator_pid" || result=1
+    exit "$result"
+    ;;
+  doctor)
+    result=0
+    cli --version || result=1
+    cli sdk list || result=1
+    cli cmdtools status || result=1
+    inside java -version || result=1
+    inside qemu-system-x86_64 --version || result=1
+    cli emulator status --instance 1 || result=1
+    cli devices --long || result=1
+    inside bash -c '
+      for pid in $(pgrep -f "^qemu-system-x86_64 "); do
+        ps -ww -p "$pid" -o pid,args
+        ls -l "/proc/$pid/fd" | grep -E "kvm|KVM" || true
+      done
+    ' || result=1
+    exit "$result"
+    ;;
+  emulator)
+    case ${1:-status} in
+      start) cli emulator start --instance 1 --headless --accel "$accel" --memory 2560M --smp 3 --resolution 432x864 --wait-ready 300 ;;
+      status) cli emulator status --instance 1 ;;
+      stop) cli emulator stop --instance 1 ;;
+      reboot) phone reboot --mode system --wait-bundle com.ohos.sceneboard --timeout 180000 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    ;;
+  backend-proxy) start_backend_proxy "$@" ;;
+  sign|build|lint|test)
+    lock_project
+    sync_project
+    case $command in
+      sign) cli sign --bootstrap ;;
+      build|test)
+        inside bash -c 'test -f signatures/app1-profile.p7b || oniro-app sign --bootstrap'
+        if [[ $command == test ]]; then phone test "$@"; else cli build "$@"; fi
+        ;;
+      lint) cli check arkts /workspace "$@" ;;
+    esac
+    ;;
+  verify|install)
+    lock_project
+    if (($#)); then
+      inside bash -c 'cat > /state/explicit-install.hap' < "$1"
+      hap=/state/explicit-install.hap
+    fi
+    if [[ $command == verify ]]; then
+      cli app verify "$hap"
+    else
+      phone app install /workspace --hap "$hap"
+    fi
+    ;;
+  launch) phone app launch /workspace --ability EntryAbility "$@" ;;
+  artifact) capture "${1:-dist/charity-cabin.hap}" inside cat "$hap" ;;
+  screenshot)
+    phone screenshot -o /state/latest-capture.jpeg
+    capture "${1:-dist/screen.jpeg}" inside cat /state/latest-capture.jpeg
+    ;;
+  layout) phone dump layout "$@" ;;
+  logs) phone hdc -- shell hilog -x "$@" ;;
+  input|gesture) phone "$command" "$@" ;;
+  hdc) phone hdc -- "$@" ;;
+  cli) cli "$@" ;;
+  device-cli) phone "$@" ;;
+  vnc-stdio)
+    inside node -e '
+      const socket = require("node:net").connect(5901, "127.0.0.1");
+      process.stdin.pipe(socket).pipe(process.stdout);
+      socket.on("close", () => process.stdin.pause());
+      socket.on("error", (error) => { console.error(error.message); process.exitCode = 1; });
+    '
+    ;;
+  clean)
+    lock_project
+    inside bash -c 'rm -rf /workspace/.hvigor /workspace/build /workspace/entry/build'
+    ;;
+  down) stop_backend_proxy; "${compose[@]}" down ;;
+  *) usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,42 @@
+# Charity Cabin demo
+
+Target roughly 90 seconds for the core recording. The participant owns the official recording, which is outstanding. See the [challenge FAQ](https://github.com/onirodeveloper/hackatum2026-challenge/blob/fe23fc77e361bc5568986e536382432b09f6595a/FAQ.md#who-records-the-demo-video).
+
+## Opening pitch
+
+“Charities can plan around the gifts that arrive every month. Charity Cabin makes that quiet commitment visible. Your giving builds a cabin, and each cause you support stays part of the story.”
+
+## Run of show
+
+| Time | On screen | Narration |
+| --- | --- | --- |
+| 0–10 sec | Start on the native Oniro cabin with the browser nearby. | “This is Charity Cabin running natively on Oniro. I’m using a local demo donor account. Monthly gifts are simulated and no money moves.” |
+| 10–35 sec | Collect available Glimmers. Open Shop, preview an affordable item and buy it. Return to the cabin and show the new furnishing. | “Giving earns Glimmers over time. I can collect them and use them to add something to my room.” |
+| 35–50 sec | Refresh the same donor's web cabin. Show the item, balance or both. | “The web and phone share the same Charity Cabin account. This purchase changed both because they use the same backend.” |
+| 50–75 sec | Open Impact and the postcard. Press the PNG action, choose a destination in the system file picker and open the image in Files. | “I can take the cabin and a small impact summary outside the app. Oniro renders the card and gives me control over where it goes.” |
+| 75–90 sec | Hold on the postcard or the native preview. | “The web cabin and giving model were already here. We built the native app, the REST integration and the system postcard handoff for the challenge.” |
+
+## Prepare and rehearse
+
+1. Start the local backend and containerized emulator using [DEV_SETUP.md](DEV_SETUP.md). Use the tested backend revision recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
+2. Use the backend's own seeded development fixtures and leave Stripe credentials unset. Sign in as the documented demo donor in the browser and on the native app. Use a disposable local database for repeatable takes.
+3. Open the native Shop once to identify an affordable item. If available Glimmers are too low, advance the donor's demo clock from Settings on the disposable database and reload both clients. Return to the cabin before recording.
+4. Rehearse the save and open sequence on the final installed HAP. Confirm the preview has the expected room art and impact summary. Confirm no personal contact details, account identifiers or payment metadata appear in the export.
+5. Rehearse the fallback, copying the text summary and pasting it in a second local app or text input through the system paste action. Cancel the picker once to check recovery separately from the recording.
+
+## Record the demonstration
+
+1. Start the loopback-only VNC relay below from the native checkout and leave it running during the take. Connect a VNC viewer such as Remmina to `127.0.0.1:55901`. Keep the desktop browser open on the same donor's cabin.
+2. Use the desktop's screen recorder or OBS to capture the emulator and browser in the same 1080p frame. Arrange the windows before recording so the phone's controls and the web room are both legible. Record microphone narration or add captions.
+3. Start recording with the cabin already signed in. Demonstrate a real purchase and reload, then show the system save UI and the exported file. Keep the API URL setup, terminal and test passwords out of the recording.
+4. Review the resulting video at normal speed. Verify legible confirmation of furniture placement, continuity, the system handoff and the payment simulation label. Trim idle time and save the chosen take as `charity-cabin-demo.mp4`. The participant attaches the reviewed recording to the official submission.
+
+```bash
+socat TCP4-LISTEN:55901,bind=127.0.0.1,reuseaddr EXEC:'./scripts/dev vnc-stdio'
+```
+
+## Fallback plan
+
+- If the runtime lacks a document picker or image viewer, demonstrate the verified text-copy action and paste in another app on camera. Say which system action the viewer is seeing and describe PNG export status accurately.
+- If the donor has no affordable offer, switch to a freshly seeded disposable development database or use the demo time machine. Preserve the before-and-after purchase in a single take.
+- If the final runtime cannot be captured, retain safe screenshots and describe the failed recording in the test report. The official recording remains outstanding.

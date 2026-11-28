@@ -1,0 +1,181 @@
+import { common } from '@kit.AbilityKit';
+import { GivingSplit, ImpactData, ImpactNgo, NewsNgo, NewsPost } from '../models/Donor';
+import { openWebLink } from '../platform/ExternalLink';
+import { ApiClient } from '../services/ApiClient';
+import { ActionButton, Feedback, PageHeader, SectionTitle } from '../ui/Controls';
+import { NgoMark } from '../ui/GivingControls';
+import { ImpactChart } from '../ui/ImpactChart';
+import { euros, percent, Theme } from '../ui/Theme';
+import { ActionState } from '../viewmodels/ActionState';
+
+@ComponentV2
+export struct Impact {
+  @Require @Param api: ApiClient;
+  @Event onBack: () => void = () => {};
+  @Event onSettings: () => void = () => {};
+  @Event onPostcard: () => void = () => {};
+  @Event onSessionExpired: () => void = () => {};
+  @Local private state: ActionState = new ActionState();
+  @Local private data?: ImpactData = undefined;
+  @Local private filter: string = '';
+
+  aboutToAppear(): void {
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
+    await this.state.run(async () => {
+      this.data = await this.api.get<ImpactData>('/impact');
+    }, this.onSessionExpired);
+  }
+
+  private link(url: string): void {
+    void this.state.run(async () => {
+      await openWebLink(this.getUIContext().getHostContext() as common.UIAbilityContext, url);
+    }, this.onSessionExpired);
+  }
+
+  @Builder
+  organisation(ngo: ImpactNgo) {
+    Column({ space: 8 }) {
+      Row({ space: 10 }) {
+        NgoMark({ label: ngo.shortName, url: this.api.media(ngo.logoUrl), color: ngo.color })
+        Column({ space: 4 }) {
+          Text(ngo.shortName).fontFamily(Theme.headingFont).fontSize(19).fontColor(Theme.cocoa)
+          Text(euros(ngo.cents) + ' given over ' + ngo.months + (ngo.months === 1 ? ' month' : ' months'))
+            .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      }.width('100%')
+      if (ngo.unit && ngo.impact) {
+        if (ngo.impact.count > 0) {
+          Text('≈ ' + ngo.impact.count + ' ' +
+            (ngo.impact.count === 1 ? ngo.unit.one : ngo.unit.many))
+            .fontFamily(Theme.boldFont).fontSize(16).fontColor(Theme.sage)
+        } else {
+          Text('Your first ' + ngo.unit.one + ' is on its way')
+            .fontFamily(Theme.boldFont).fontSize(15).fontColor(Theme.sage)
+          Progress({ value: ngo.impact.progress * 100, total: 100 })
+            .width('100%').color(ngo.color).backgroundColor(Theme.border)
+            .accessibilityText(Math.round(ngo.impact.progress * 100) + '% funded toward first ' + ngo.unit.one)
+          Text(Math.round(ngo.impact.progress * 100) + '% funded')
+            .fontFamily(Theme.bodyFont).fontSize(13).fontColor(Theme.muted)
+        }
+        if (ngo.unit.source) {
+          Button('Estimate source').height(44).fontFamily(Theme.boldFont).fontColor(Theme.clay)
+            .backgroundColor(Color.Transparent).onClick(() => this.link(ngo.unit?.source ?? ''))
+        }
+      }
+      if (ngo.website) {
+        Button('Visit ' + ngo.shortName).height(44).fontFamily(Theme.boldFont).fontColor(Theme.clay)
+          .backgroundColor(Color.Transparent).onClick(() => this.link(ngo.website))
+      }
+    }.width('100%').padding(13).alignItems(HorizontalAlign.Start)
+      .borderRadius(16).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
+  }
+
+  @Builder
+  newsItem(post: NewsPost) {
+    Column({ space: 10 }) {
+      Row({ space: 8 }) {
+        NgoMark({ label: post.ngoName, color: post.ngoColor, iconSize: 32, url: this.api.media(post.ngoLogo) })
+        Text(post.ngoName).fontFamily(Theme.boldFont).fontSize(14).fontColor(Theme.cocoa).layoutWeight(1)
+        if (post.isNew) {
+          Text('New').fontFamily(Theme.boldFont).fontSize(13).fontColor(Theme.sage)
+        }
+        Text(new Date(post.createdAt).toLocaleDateString()).fontFamily(Theme.bodyFont).fontSize(13).fontColor(Theme.muted)
+      }.width('100%')
+      Text(post.title).fontFamily(Theme.headingFont).fontSize(21).fontColor(Theme.cocoa)
+      if (this.api.media(post.imageUrl)) {
+        Image(this.api.media(post.imageUrl)).width('100%').height(150)
+          .objectFit(ImageFit.Cover).borderRadius(11).accessibilityText('Photo from ' + post.ngoName)
+      }
+      Text(post.body).fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.cocoa).width('100%')
+    }.width('100%').padding(14).alignItems(HorizontalAlign.Start)
+      .borderRadius(16).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
+  }
+
+  @Builder
+  body(data: ImpactData) {
+    Column({ space: 10 }) {
+      Text('Supporter for ' + data.monthsGiving + (data.monthsGiving === 1 ? ' month' : ' months'))
+        .fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted)
+      Text(euros(data.totalCents) + ' given')
+        .fontFamily(Theme.headingFont).fontSize(35).fontColor(Theme.cocoa).id('impact-total')
+      if (data.history.length > 0) {
+        ImpactChart({ history: data.history, orgs: [...data.current, ...data.past] })
+      } else {
+        Text('Your giving history will appear here after the first gift.')
+          .fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted)
+      }
+    }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+      .borderRadius(19).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
+
+    ActionButton({ label: 'Share your cabin', testId: 'impact-postcard', onAction: () => this.onPostcard() })
+    SectionTitle({ title: 'Your monthly gift' })
+    Column({ space: 9 }) {
+      Row({ space: 8 }) {
+        Text(euros(data.monthlyAmount * 100) + ' a month')
+          .fontFamily(Theme.headingFont).fontSize(21).fontColor(Theme.cocoa).layoutWeight(1)
+        if (data.nextGiftInDays !== null) {
+          Text('Next in ' + data.nextGiftInDays + (data.nextGiftInDays === 1 ? ' day' : ' days'))
+            .fontFamily(Theme.boldFont).fontSize(13).fontColor(Theme.muted)
+        }
+      }.width('100%')
+      ForEach(data.split, (entry: GivingSplit) => {
+        Row({ space: 9 }) {
+          Circle({ width: 9, height: 9 }).fill(entry.color)
+          Text(entry.shortName).fontFamily(Theme.boldFont).fontSize(15).fontColor(Theme.cocoa).layoutWeight(1)
+          Text(euros(entry.cents) + '  ' + percent(data.monthlyAmount ? entry.cents / data.monthlyAmount : 0))
+            .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
+        }.width('100%')
+      }, (entry: GivingSplit) => entry.id)
+      ActionButton({ label: 'Change amount or split', secondary: true, onAction: () => this.onSettings() })
+    }.width('100%').padding(15).alignItems(HorizontalAlign.Start)
+      .borderRadius(19).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
+
+    SectionTitle({ title: 'What your gift does' })
+    ForEach(data.current, (ngo: ImpactNgo) => { this.organisation(ngo) }, (ngo: ImpactNgo) => ngo.id)
+    if (data.past.length) {
+      SectionTitle({ title: 'Previously supported' })
+      ForEach(data.past, (ngo: ImpactNgo) => { this.organisation(ngo) }, (ngo: ImpactNgo) => ngo.id)
+    }
+
+    SectionTitle({ title: 'News from your organisations' })
+    if (data.news.length > 0) {
+      Scroll() {
+        Row({ space: 8 }) {
+          Button('All').height(44).fontFamily(Theme.boldFont).fontColor(this.filter ? Theme.cocoa : Color.White)
+            .backgroundColor(this.filter ? Theme.paper : Theme.clay).onClick(() => { this.filter = ''; })
+          ForEach(data.newsNgos, (ngo: NewsNgo) => {
+            Button(ngo.shortName).height(44).fontFamily(Theme.boldFont)
+              .fontColor(this.filter === ngo.id ? Color.White : Theme.cocoa)
+              .backgroundColor(this.filter === ngo.id ? Theme.clay : Theme.paper)
+              .onClick(() => { this.filter = ngo.id; })
+          }, (ngo: NewsNgo) => ngo.id)
+        }
+      }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+      ForEach(data.news.filter((post: NewsPost) => !this.filter || post.ngoId === this.filter),
+        (post: NewsPost) => { this.newsItem(post) }, (post: NewsPost) => post.id)
+    } else {
+      Text('Updates from the organisations you support will appear here.')
+        .fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted)
+    }
+  }
+
+  build() {
+    Column() {
+      PageHeader({ label: 'Your impact', onBack: () => this.onBack() })
+      Scroll() {
+        Column({ space: 14 }) {
+          Feedback({ busy: this.state.busy, error: this.state.error })
+          if (this.data) {
+            this.body(this.data)
+          } else if (this.state.error) {
+            ActionButton({ label: 'Try again', secondary: true, onAction: () => { void this.load(); } })
+          }
+        }.width('100%').constraintSize({ maxWidth: 560 }).alignItems(HorizontalAlign.Start)
+          .padding({ left: 18, right: 18, top: 12, bottom: 24 })
+      }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+    }.width('100%').height('100%').backgroundColor(Theme.cream)
+  }
+}

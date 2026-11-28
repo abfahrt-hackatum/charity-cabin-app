@@ -1,0 +1,20 @@
+name: charity-cabin-native
+services:
+  oniro:
+    build:
+      context: docker
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      ONIRO_EMULATOR_URL: https://github.com/eclipse-oniro4openharmony/device_board_oniro/releases/download/v7.0.4/oniro_emulator.zip
+    volumes:
+      - toolchain:/oniro
+      - workspace:/workspace
+      - state:/state
+      - cache:/home/node
+volumes:
+  toolchain:
+  workspace:
+  state:
+  cache:

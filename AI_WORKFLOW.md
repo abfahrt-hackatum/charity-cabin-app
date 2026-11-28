@@ -1,0 +1,70 @@
+# AI Workflow
+
+## Tools used
+
+| Model, agent, MCP server, or Agent Skill | Version or source | Role in the project |
+| --- | --- | --- |
+| Codex lead agent | GPT-6 model family; exact point release is not exposed in the session | Native application, integration, code review and final verification |
+| Three Codex sub-agents | Inherited GPT-6 model family; exact point releases are not exposed | Separate backend/API, container/emulator, and challenge/workshop audit responsibilities |
+| Eclipse Oniro app scaffold and development Agent Skills | `eclipse-oniro4openharmony/agent-skills` at `0f878dfbd0ca855e1865fb947cc58de9727dfafd` | Platform development conventions, CLI and SDK verification, emulator and UI testing |
+| Codex PDF skill | Documents runtime `26.1123.11515` | Workshop extraction, OCR and slide inspection |
+| Codex shell and web tools | Session runtime | Source discovery, official documentation, coding and verification |
+
+No external MCP server was used. The available shell, repository, image inspection, collaboration and web-search tools were provided by this coding session; exact product build versions were not exposed. No product inference API or AI service is present.
+
+## Important prompts and instructions
+
+- Port the existing Charity Cabin SvelteKit product to native ArkTS/ArkUI for hackaTUM 2026. Derive scope from the working product. Use the same backend services and data through a versioned REST API on the independent backend repository's `feat/rest-api` branch.
+- Meet the published Huawei Challenge and verify real emulator user journeys, API 20 minimum, platform capability and the exact signed HAP. Use official Oniro tooling in a persistent, isolated Docker environment.
+- Preserve web behavior, existing Git work and repository separation. Use synthetic data and simulated payments only. Commit validated work locally and leave publication, merge and submission to the team.
+- This public-safe summary represents the full user request: build Charity Cabin as a native OpenHarmony/Oniro app with verified parity against the existing SvelteKit product, extend that existing backend through a versioned API on `feat/rest-api`, use the official challenge requirements, validate in a containerized emulator and prepare an evidence-backed submission. The original request also specified repository boundaries, security constraints, documented deliverables and no publication without authorization.
+- [AGENTS.md](AGENTS.md) contains the reusable working agreement, including evidence boundaries.
+
+## AI-assisted work log
+
+| Date | Tool/model | Request or task | Generated or changed | Lead review and validation |
+| --- | --- | --- | --- | --- |
+| 2026-11-28 | Lead Codex agent | Inspect repositories, map the product, implement native client, integrate user journeys and review delegated work | Native ArkTS/ArkUI app, tests, native scripts, screenshots and submission docs | SDK-backed lint/build/tests, API-backed user journeys, system file and pasteboard checks, separate Git review; details in [TEST_REPORT.md](TEST_REPORT.md) |
+| 2026-11-28 | Challenge sub-agent | Audit statement, FAQ, template, resources and workshop | Source-traced checklist, brief and demo outline | Rendered all 22 image-only PDF pages and checked OCR against the slides |
+| 2026-11-28 | Backend sub-agent | Establish web baseline and implement a shared REST API on `feat/rest-api` | Shared services, token auth, handlers, tests, OpenAPI and backend docs | Baseline passed 61 unit tests and build; repository-wide lint failure reproduced as pre-existing in pitch formatting/Svelte parser. Final API and regression results are recorded in [TEST_REPORT.md](TEST_REPORT.md). |
+| 2026-11-28 | Environment sub-agent | Build a reproducible, isolated native loop | Docker toolchain, persistent emulator and bridge | See measured versions, KVM evidence and outcomes in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md) |
+
+## Workflow
+
+### Ideation and architecture
+
+The original team built a recurring-giving experience around a warm, customizable cabin. Codex mapped existing donor and NGO routes and chose Unification as the lead theme. The same account carries the cabin and impact history between web and native. The Impact postcard adds a user-controlled, portable artifact using the operating system.
+
+### Implementation
+
+The backend agent owned REST implementation, the environment agent owned Docker/emulator setup, and the challenge agent audited the official materials. The lead agent owned the native application, coordinated explicit API contracts, and operated the shared emulator serially. Only one agent accessed the stateful emulator at a time. Each repository is reviewed and committed independently.
+
+### Testing and debugging
+
+Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes require observed acceptance checks and evidence. The final backend run passed 61 Vitest tests, type/Svelte check, production build and 7 REST API integration groups. The native SDK lint had zero errors and one permission diagnostic; Hypium passed 7/7. The exact signed HAP verified, installed, launched, and exercised against the local API. The initial TestKit `getText()` assertion was corrected after it returned null on API 26, then rerun successfully. The lead agent reviewed delegated changes. No separate human code review has been recorded.
+
+| Generated work | Review and validation | Record |
+| --- | --- | --- |
+| Native ArkTS/ArkUI screens, services and tests | Lead agent reviewed the code against the existing UI and REST DTOs, built with SDK 6.1/API 23, ran SDK lint/Hypium, installed the signed artifact, exercised donor/NGO flows, inspected screenshots and checked runtime lifecycle logs. | [TEST_REPORT.md](TEST_REPORT.md), [FEATURE_PARITY.md](FEATURE_PARITY.md), `evidence/native/` |
+| Backend shared services and REST API | Lead agent reviewed authentication, roles, ownership, validation and local environment configuration; Vitest, type/Svelte check, production build and compiled Worker API tests ran after implementation. Direct ESLint and changed-file Prettier pass. | Backend `feat/rest-api` commit in [ARCHITECTURE.md](ARCHITECTURE.md); details in [TEST_REPORT.md](TEST_REPORT.md). Combined `npm run lint` fails on unchanged pitch teaching markup. |
+| Docker development environment and scripts | Lead agent inspected Compose mounts/networking, live QEMU arguments and `/dev/kvm`, ran `doctor`, host/guest health probes and scripts for build, tests, logs, screenshots, hierarchy and input. | [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md), [DEV_SETUP.md](DEV_SETUP.md) |
+| Challenge checklist, brief and workshop summary | Lead agent reviewed the source-traceable requirements, workshop recommendations and screenshots prepared by the challenge agent. | [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md), [HACKATHON_BRIEF.md](HACKATHON_BRIEF.md) |
+
+## Unsuccessful approaches
+
+- The workshop PDF's text layer was empty, so the audit used rendered pages and OCR.
+- The initial Hypium launch test failed because the API 26 TestKit component wrapper returned `null` from `getText()` for an ArkUI Text node. The test now asserts brand visibility through the successful `waitForComponent` result instead of the redundant getter; the rerun passed 7/7.
+- The first native API proxy attempt was routed to an obsolete Cloudflare preview and was rejected for using HTTP. The process was stopped and the official script was pointed to the native-demo Vite server on port 5173; an API health check and actual emulator HTTP session then passed. The local demo explicitly allows HTTP only on this restricted route.
+- During NGO Impact verification, the existing API serialized each impact estimate as `{ count, progress }` while the initial native DTO expected a number. Device inspection exposed the mismatch as `[object Object]`; the DTO and rendering were corrected, then the native test/build/sign/install flow and live donor screen were rechecked.
+
+## Known limitations
+
+- Verification is tracked per feature. The official recording and publication require maintainer action.
+
+## Lessons learned
+
+- Keep SDK compatibility, compile version and emulator version separate in the evidence. Verify the minimum API in the built metadata.
+
+## AI feature disclosure
+
+Not applicable. AI was used during development.

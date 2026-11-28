@@ -1,0 +1,5 @@
+services:
+  oniro:
+    group_add: ["${CHARITY_KVM_GID:-109}"]
+    devices:
+      - /dev/kvm:/dev/kvm:rw

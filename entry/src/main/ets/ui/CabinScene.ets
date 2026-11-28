@@ -1,0 +1,162 @@
+import { Box, RoomLayer, VinylArt } from '../models/Donor';
+import { ApiClient } from '../services/ApiClient';
+import { Theme } from './Theme';
+
+const WIDTH: number = 1798;
+const HEIGHT: number = 1876;
+
+export function cabinLayers(layers: RoomLayer[], preview?: RoomLayer): RoomLayer[] {
+  const result = [...layers];
+  if (preview) {
+    result.push(preview);
+  }
+  const bed = layers.find((layer: RoomLayer) => layer.id === 'bed');
+  const level = bed?.upgrade?.level ?? 0;
+  let placement: Box = { x: 1050, y: 1290, w: 138, h: 133 };
+  if (level === 1) {
+    placement = { x: 1209, y: 982, w: 138, h: 133 };
+  } else if (level === 2) {
+    placement = { x: 1192, y: 1002, w: 138, h: 133 };
+  } else if (level >= 3) {
+    placement = { x: 1222, y: 950, w: 104, h: 100 };
+  }
+  const mochi: RoomLayer = {
+    id: 'mochi', name: 'Mochi', url: level >= 3 ? 'mochi-bed.webp' : 'mochi-floor.webp',
+    z: level > 0 ? 10405 : 10750, box: placement
+  };
+  result.push(mochi);
+  return result.sort((a: RoomLayer, b: RoomLayer) => a.z - b.z);
+}
+
+export function xPercent(px: number): string {
+  return (px * 100 / WIDTH) + '%';
+}
+
+export function yPercent(px: number): string {
+  return (px * 100 / HEIGHT) + '%';
+}
+
+@ComponentV2
+export struct CabinScene {
+  @Require @Param api: ApiClient;
+  @Require @Param layers: RoomLayer[];
+  @Param preview: RoomLayer | undefined = undefined;
+  @Param selected: string = '';
+  @Param spendable: number = 0;
+  @Param interactive: boolean = false;
+  @Param showUpgradeBadges: boolean = false;
+  @Event onSelect: (id: string) => void = (_: string) => {};
+  @Event onMediaLoad: (id: string) => void = (_: string) => {};
+  @Event onMediaError: (id: string) => void = (_: string) => {};
+  @Local private zoom: number = 1;
+  @Local private moveX: number = 0;
+  @Local private moveY: number = 0;
+  @Local private mochiWave: boolean = false;
+  private startZoom: number = 1;
+  private startX: number = 0;
+  private startY: number = 0;
+
+  private toggleZoom(): void {
+    this.zoom = this.zoom > 1 ? 1 : 1.75;
+    this.moveX = 0;
+    this.moveY = 0;
+  }
+
+  @Builder
+  platter(vinyl: VinylArt) {
+    Stack() {
+      Circle().width('100%').height('100%').fill('#43312D')
+      Circle().width('45%').height('45%').fill(vinyl.color)
+      if (this.api.media(vinyl.logoUrl)) {
+        Image(this.api.media(vinyl.logoUrl)).width('28%').height('40%').objectFit(ImageFit.Contain)
+          .alt(vinyl.ngoName + ' label')
+      }
+    }
+    .width(xPercent(98)).height(yPercent(49))
+    .position({ x: xPercent(183.5), y: yPercent(1146.5) })
+    .accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
+  }
+
+  @Builder
+  sprite(layer: RoomLayer) {
+    Image(layer.id === 'mochi' ? $rawfile(layer.url) : this.api.media(layer.url))
+      .width(xPercent(layer.box.w))
+      .height(yPercent(layer.box.h))
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
+      .objectFit(ImageFit.Fill)
+      .id(this.interactive ? 'cabin-item-' + layer.id : '')
+      .accessibilityText(layer.name)
+      .accessibilityLevel(this.interactive ? 'yes' : 'no')
+      .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
+      .scale({ x: layer.id === 'mochi' && this.mochiWave ? 1.17 : 1, y: layer.id === 'mochi' && this.mochiWave ? 0.87 : 1 })
+      .shadow({ radius: this.selected === layer.id ? 12 : 0, color: '#CCF2B544', offsetY: 1 })
+      .onComplete(() => this.onMediaLoad(layer.id))
+      .onError(() => this.onMediaError(layer.id))
+      .onClick(() => {
+        if (this.interactive && layer.id === 'mochi') {
+          this.mochiWave = !this.mochiWave;
+        } else if (this.interactive) {
+          this.onSelect(layer.id);
+        }
+      })
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Image($rawfile('room.webp'))
+          .width('100%').height('100%').objectFit(ImageFit.Fill)
+          .accessibilityText('Isometric cabin').accessibilityLevel('no')
+          .onComplete(() => this.onMediaLoad('room'))
+          .onError(() => this.onMediaError('room'))
+          .onClick(() => { if (this.interactive) this.onSelect(''); })
+        ForEach(cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
+          this.sprite(layer)
+          if (layer.vinyl) {
+            this.platter(layer.vinyl)
+          }
+        }, (layer: RoomLayer) => layer.id + layer.url)
+        if (this.showUpgradeBadges) {
+          ForEach(this.layers.filter((layer: RoomLayer) => layer.upgrade?.next?.ready &&
+            (layer.upgrade?.next?.cost ?? Infinity) <= this.spendable), (layer: RoomLayer) => {
+            Button('+', { type: ButtonType.Circle })
+              .size({ width: 33, height: 33 })
+              .fontSize(22).fontColor(Theme.sage)
+              .backgroundColor(Theme.paper).border({ width: 1, color: Theme.sage })
+              .position({ x: xPercent(layer.box.x + layer.box.w * 0.48),
+                y: yPercent(layer.box.y + layer.box.h * 0.40) })
+              .accessibilityText('Upgrade ' + layer.name)
+              .onClick(() => this.onSelect(layer.id))
+          }, (layer: RoomLayer) => layer.id)
+        }
+      }
+      .width('100%').height('100%')
+      .scale({ x: this.zoom, y: this.zoom })
+      .translate({ x: this.moveX, y: this.moveY })
+      .parallelGesture(GestureGroup(GestureMode.Parallel,
+        TapGesture({ count: 2 }).onAction(() => { if (this.interactive) this.toggleZoom(); }),
+        PinchGesture({ fingers: 2 })
+          .onActionStart(() => { this.startZoom = this.zoom; })
+          .onActionUpdate((event: GestureEvent) => {
+            if (this.interactive) {
+              this.zoom = Math.min(2.6, Math.max(1, this.startZoom * event.scale));
+              if (this.zoom === 1) {
+                this.moveX = 0;
+                this.moveY = 0;
+              }
+            }
+          }),
+        PanGesture({ fingers: 1 })
+          .onActionStart(() => { this.startX = this.moveX; this.startY = this.moveY; })
+          .onActionUpdate((event: GestureEvent) => {
+            if (this.interactive && this.zoom > 1) {
+              const maxOffset = (this.zoom - 1) * 145;
+              this.moveX = Math.min(maxOffset, Math.max(-maxOffset, this.startX + event.offsetX));
+              this.moveY = Math.min(maxOffset, Math.max(-maxOffset, this.startY + event.offsetY));
+            }
+          })
+      ))
+    }
+    .width('100%').aspectRatio(WIDTH / HEIGHT).clip(true)
+  }
+}

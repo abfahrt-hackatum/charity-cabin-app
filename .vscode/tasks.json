@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Oniro: check ArkTS",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev",
+      "args": ["lint"],
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Oniro: build signed HAP",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev",
+      "args": ["build"],
+      "group": {"kind": "build", "isDefault": true},
+      "problemMatcher": []
+    },
+    {
+      "label": "Oniro: run native tests",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev",
+      "args": ["test"],
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Oniro: install signed HAP",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev",
+      "args": ["install"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Oniro: launch with smoke checks",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/dev",
+      "args": ["launch", "--smoke"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Oniro: build, install, launch",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Oniro: build signed HAP", "Oniro: install signed HAP", "Oniro: launch with smoke checks"],
+      "problemMatcher": []
+    }
+  ]
+}

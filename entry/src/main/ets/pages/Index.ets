@@ -1,0 +1,127 @@
+import { common } from '@kit.AbilityKit';
+import { Cabin } from '../screens/Cabin';
+import { Impact } from '../screens/Impact';
+import { Onboarding } from '../screens/Onboarding';
+import { Postcard } from '../screens/Postcard';
+import { Settings } from '../screens/Settings';
+import { OfferPreview, Shop } from '../screens/Shop';
+import { SignIn } from '../screens/SignIn';
+import { Studio } from '../screens/Studio';
+import { Vinyl } from '../screens/Vinyl';
+import { ApiError, errorMessage } from '../services/ApiClient';
+import { Feedback } from '../ui/Controls';
+import { Theme } from '../ui/Theme';
+import { SessionViewModel } from '../viewmodels/SessionViewModel';
+
+@Entry
+@ComponentV2
+struct Index {
+  @Local private session: SessionViewModel = new SessionViewModel();
+  @Local private stack: NavPathStack = new NavPathStack();
+  @Local private revision: number = 0;
+  @Local private cabinNote: string = '';
+
+  aboutToAppear(): void {
+    const fonts = this.getUIContext().getFont();
+    fonts.registerFont({ familyName: Theme.headingFont, familySrc: $rawfile('fredoka-600.ttf') });
+    fonts.registerFont({ familyName: Theme.bodyFont, familySrc: $rawfile('nunito-400.ttf') });
+    fonts.registerFont({ familyName: Theme.boldFont, familySrc: $rawfile('nunito-700.ttf') });
+    this.restore();
+  }
+
+  private restore(): void {
+    void this.session.open(this.getUIContext().getHostContext() as common.UIAbilityContext);
+  }
+
+  private navigate(path: string, parameter: string = ''): void {
+    this.cabinNote = '';
+    this.stack.pushPathByName(path, parameter);
+  }
+
+  private back(): void {
+    this.stack.pop();
+    this.revision++;
+  }
+
+  private toCabin(note: string): void {
+    this.cabinNote = note;
+    this.stack.clear();
+    this.revision++;
+  }
+
+  private async signOut(): Promise<void> {
+    await this.session.signOut();
+    if (!this.session.user) {
+      this.stack.clear();
+    }
+  }
+
+  private expire(): void {
+    this.stack.clear();
+    void this.session.expire();
+  }
+
+  private async completeOnboarding(): Promise<void> {
+    try {
+      await this.session.refresh();
+      this.cabinNote = 'Welcome to your cabin. Your first Glimmers are ready!';
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        this.expire();
+      } else {
+        this.session.notice = errorMessage(error as Error);
+      }
+    }
+  }
+
+  @Builder
+  destination(route: string, parameter: Object) {
+    NavDestination() {
+      if (route === 'shop') {
+        Shop({ api: this.session.api, onBack: () => this.back(),
+          openOffer: (id: string) => this.navigate('offer', id), onSessionExpired: () => this.expire() })
+      } else if (route === 'offer') {
+        OfferPreview({ api: this.session.api, itemId: parameter as string,
+          onBack: () => this.back(), onPlaced: (note: string) => this.toCabin(note),
+          onSessionExpired: () => this.expire() })
+      } else if (route === 'vinyl') {
+        Vinyl({ api: this.session.api, onBack: () => this.back(),
+          onPlayed: (note: string) => this.toCabin(note), onSessionExpired: () => this.expire() })
+      } else if (route === 'impact') {
+        Impact({ api: this.session.api, onBack: () => this.back(), onSettings: () => this.navigate('settings'),
+          onPostcard: () => this.navigate('postcard'), onSessionExpired: () => this.expire() })
+      } else if (route === 'postcard') {
+        Postcard({ api: this.session.api, onBack: () => this.back(), onSessionExpired: () => this.expire() })
+      } else if (route === 'settings') {
+        Settings({ api: this.session.api, accountNote: this.session.notice, signingOut: this.session.busy,
+          onBack: () => this.back(), onSignOut: () => { void this.signOut(); },
+          onSessionExpired: () => this.expire() })
+      }
+    }.hideTitleBar(true).backgroundColor(Theme.cream)
+      .onBackPressed(() => { this.back(); return true; })
+  }
+
+  build() {
+    Column() {
+      if (this.session.user?.role === 'ngo') {
+        Studio({ api: this.session.api, name: this.session.user.name,
+          onSignOut: () => { void this.signOut(); }, onSessionExpired: () => this.expire() })
+      } else if (this.session.user?.onboarded) {
+        Navigation(this.stack) {
+          Cabin({ api: this.session.api, name: this.session.user.name, revision: this.revision,
+            returnNote: this.cabinNote, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
+            onSessionExpired: () => this.expire() })
+        }.hideTitleBar(true).mode(NavigationMode.Stack).navDestination(this.destination)
+          .width('100%').height('100%').backgroundColor(Theme.cream)
+      } else if (this.session.user) {
+        if (this.session.notice) {
+          Feedback({ notice: this.session.notice })
+        }
+        Onboarding({ api: this.session.api, onCompleted: () => { void this.completeOnboarding(); },
+          onSignOut: () => { void this.signOut(); }, onSessionExpired: () => this.expire() })
+      } else {
+        SignIn({ session: this.session, onRetry: () => this.restore() })
+      }
+    }.width('100%').height('100%').backgroundColor(Theme.cream)
+  }
+}
