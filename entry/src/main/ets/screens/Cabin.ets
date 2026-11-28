@@ -62,15 +62,51 @@ export struct Cabin {
   }
 
   @Builder
-  navigationButton(text: string, route: string) {
-    Button(text, { type: ButtonType.Capsule })
+  navigationButton(text: string, route: string, badge: number = 0) {
+    Stack() {
+      Button({ type: ButtonType.Circle }) {
+        if (route === 'shop') {
+          Image($rawfile('bag.svg')).width(24).height(24)
+        } else if (route === 'impact') {
+          Image($rawfile('heart.svg')).width(24).height(24)
+        } else {
+          Image($rawfile('settings.svg')).width(24).height(24)
+        }
+      }
       .id('cabin-' + route)
-      .height(46).constraintSize({ minWidth: 76 })
-      .padding({ left: 15, right: 15 })
-      .fontFamily(Theme.boldFont).fontSize(14).fontColor(Theme.cocoa)
-      .backgroundColor(Theme.paper).border({ width: 1, color: Theme.border })
-      .shadow({ radius: 0, offsetY: 2, color: Theme.border })
+      .width(56).height(56)
+      .backgroundColor(Theme.paper)
+      .border({ width: 2, color: Theme.border })
+      .shadow({ radius: 5, offsetY: 2, color: '#9A4A2E33' })
+      .accessibilityText(badge > 0 ? text + ' (' + badge + ' new)' : text)
       .onClick(() => this.onNavigate(route, ''))
+      if (badge > 0) {
+        Text(String(badge > 9 ? '9+' : badge))
+          .width(22).height(22).borderRadius(12)
+          .fontFamily(Theme.boldFont).fontSize(11).fontColor(Color.White)
+          .backgroundColor(Theme.clay).textAlign(TextAlign.Center)
+          .position({ x: 37, y: -3 })
+      }
+    }.width(60).height(60)
+  }
+
+  @Builder
+  collectButton(count: number) {
+    Button({ type: ButtonType.Capsule }) {
+      Row({ space: 8 }) {
+        Image($rawfile('gift.svg')).width(20).height(20)
+        Text('Collect').fontFamily(Theme.boldFont).fontSize(16).fontColor(Color.White)
+        Text('✦ ' + count).fontFamily(Theme.boldFont).fontSize(16).fontColor(Color.White)
+      }
+    }
+    .id('collect-glimmers')
+    .width(224).height(54)
+    .padding({ left: 18, right: 18 })
+    .backgroundColor(Theme.clay)
+    .shadow({ radius: 0, offsetY: 4, color: Theme.clayShadow })
+    .enabled(!this.state.busy)
+    .opacity(this.state.busy ? 0.6 : 1)
+    .onClick(() => { void this.collect(); })
   }
 
   @Builder
@@ -115,34 +151,35 @@ export struct Cabin {
       Column({ space: 15 }) {
         Row({ space: 8 }) {
           Image($rawfile('cabin-mark.svg')).width(32).height(32).accessibilityText('Charity Cabin logo')
-          Text('Charity Cabin')
-            .fontFamily(Theme.headingFont).fontSize(25).fontColor(Theme.cocoa).layoutWeight(1)
+          Text('Charity Cabin').fontFamily(Theme.headingFont).fontSize(25).fontColor(Theme.cocoa).layoutWeight(1)
           if (this.data) {
             GlimmerBalance({ balance: this.data.wallet.balance })
           }
         }.width('100%')
         Feedback({ busy: this.state.busy, error: this.state.error, notice: this.state.notice })
-        if (this.data) {
+      if (this.data) {
           Stack({ alignContent: Alignment.BottomEnd }) {
             CabinScene({ api: this.api, layers: this.data.layers, interactive: true, showUpgradeBadges: true,
               spendable: this.data.wallet.spendable, selected: this.selected?.id ?? '',
               onSelect: (id: string) => this.select(id) })
             Column({ space: 8 }) {
               this.navigationButton('Shop', 'shop')
-              this.navigationButton(this.data.unreadNews ? 'Impact (' + this.data.unreadNews + ')' : 'Impact', 'impact')
+              this.navigationButton('Impact', 'impact', this.data.unreadNews)
               this.navigationButton('Settings', 'settings')
             }.margin({ right: 12, bottom: 13 })
           }
           .width('100%').aspectRatio(0.96).backgroundColor('#FAEBDA').borderRadius(24).clip(true)
           .border({ width: 1, color: Theme.border }).id('cabin-scene')
+
           if (this.selected) {
             this.itemPanel(this.selected)
           } else {
             SectionTitle({ title: this.name + '’s cabin',
               description: this.data.wallet.claimable ? 'Your Glimmers are ready to collect.' : 'Glimmers arrive with your monthly gift.' })
             if (this.data.wallet.claimable > 0) {
-              ActionButton({ label: 'Collect ' + this.data.wallet.claimable + ' Glimmers', active: !this.state.busy,
-                testId: 'collect-glimmers', onAction: () => { void this.collect(); } })
+              Stack() {
+                this.collectButton(this.data.wallet.claimable)
+              }.width('100%').height(58)
             } else {
               Text('All Glimmers collected').fontFamily(Theme.boldFont).fontSize(15).fontColor(Theme.sage)
                 .id('glimmers-empty')
@@ -154,6 +191,7 @@ export struct Cabin {
         }
       }.width('100%').constraintSize({ maxWidth: 560 })
         .padding({ top: 14, right: 17, bottom: 22, left: 17 }).alignItems(HorizontalAlign.Start)
-    }.width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).backgroundColor(Theme.cream)
+      }
+    .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).backgroundColor(Theme.cream)
   }
 }
