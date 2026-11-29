@@ -229,38 +229,46 @@ export struct OfferPreview {
   }
 
   build() {
-    Column() {
-      PageHeader({ label: 'Preview', onBack: this.onBack })
-      Scroll() {
-        Column({ space: 13 }) {
+    Stack({ alignContent: Alignment.Bottom }) {
+      if (this.data) {
+        CabinScene({ api: this.api, layers: this.data.layers, preview: this.preview(this.data.item),
+          selected: this.data.item.owned ? '' : this.data.item.id, fullscreen: true, initialZoom: 1.06 })
+          .height('80%').position({ x: 0, y: 0 }).id('offer-preview-cabin')
+        Scroll() {
+          Column({ space: 10 }) {
+            Row({ space: 10 }) {
+              Text(this.data.item.name).fontFamily(Theme.headingFont).fontSize(25)
+                .fontColor(Theme.cocoa).layoutWeight(1)
+              Text('✦ ' + this.data.item.price).fontColor(Theme.gold).fontFamily(Theme.headingFont).fontSize(22)
+                .accessibilityText(glimmerCount(this.data.item.price))
+            }.width('100%')
+            Text(this.data.item.description).fontColor(Theme.muted).fontFamily(Theme.bodyFont).fontSize(15)
+            if (this.data.item.loyalty) {
+              this.loyalty(this.data.item.loyalty)
+            }
+            if (this.state.error) {
+              Text(this.state.error).fontFamily(Theme.boldFont).fontColor(Theme.clay).fontSize(14)
+            }
+            this.actions(this.data)
+            Button('Not now', { type: ButtonType.Capsule }).height(44).fontFamily(Theme.boldFont)
+              .fontColor(Theme.clay).backgroundColor(Color.Transparent).alignSelf(ItemAlign.Center)
+              .id('cancel-purchase').onClick(() => this.onBack())
+          }.width('100%').padding({ top: 19, left: 20, right: 20, bottom: 8 })
+            .alignItems(HorizontalAlign.Start)
+        }.width('100%').constraintSize({ maxWidth: 440, maxHeight: '62%' }).scrollBar(BarState.Off)
+          .align(Alignment.Top).backgroundColor(Theme.paper).borderRadius({ topLeft: 28, topRight: 28 })
+          .shadow({ radius: 16, offsetY: -3, color: '#294A2F22' }).id('offer-preview-popover')
+      } else {
+        Column({ space: 14 }) {
           Feedback({ busy: this.state.busy, error: this.state.error })
-          if (this.data) {
-            Column() {
-              CabinScene({ api: this.api, layers: this.data.layers, preview: this.preview(this.data.item),
-                selected: this.data.item.owned ? '' : this.data.item.id })
-            }.width('100%').constraintSize({ maxWidth: 470 }).clip(true).borderRadius(20)
-              .backgroundColor(Theme.sand).border({ width: 1, color: Theme.border }).id('offer-preview-cabin')
-            Column({ space: 11 }) {
-              Row({ space: 10 }) {
-                SectionTitle({ title: this.data.item.name }).layoutWeight(1)
-                Text('✦ ' + this.data.item.price).fontColor(Theme.sage).fontFamily(Theme.boldFont).fontSize(17)
-                  .accessibilityText(glimmerCount(this.data.item.price))
-              }.width('100%')
-              Text(this.data.item.description).fontColor(Theme.muted).fontFamily(Theme.bodyFont).fontSize(15)
-              if (this.data.item.loyalty) {
-                this.loyalty(this.data.item.loyalty)
-              }
-              this.actions(this.data)
-              ActionButton({ label: 'Not now', secondary: true, testId: 'cancel-purchase', onAction: this.onBack })
-            }.width('100%').padding(16).backgroundColor(Theme.paper).borderRadius(20)
-              .border({ width: 1, color: Theme.border }).alignItems(HorizontalAlign.Start)
-          }
           if (this.state.error) {
             ActionButton({ label: 'Refresh preview', secondary: true, onAction: () => { void this.load(); } })
           }
-        }.width('100%').constraintSize({ maxWidth: 520 })
-          .padding({ top: 5, left: 18, right: 18, bottom: 26 })
-      }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+        }.width('100%').height('100%').constraintSize({ maxWidth: 300 })
+          .padding(20).justifyContent(FlexAlign.Center)
+      }
+      PageHeader({ label: 'Preview', onBack: this.onBack })
+        .position({ x: 0, y: 0 })
     }.width('100%').height('100%').backgroundColor(Theme.cream).id('offer-preview-page')
   }
 }

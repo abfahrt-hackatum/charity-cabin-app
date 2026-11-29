@@ -2,7 +2,7 @@ import { http } from '@kit.NetworkKit';
 import { CollectResult, EmptyBody, RoomData, RoomLayer, UpgradeResult } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
 import { CabinScene } from '../ui/CabinScene';
-import { ActionButton, Feedback, GlimmerBalance, SectionTitle } from '../ui/Controls';
+import { ActionButton, GlimmerBalance } from '../ui/Controls';
 import { NgoMark } from '../ui/GivingControls';
 import { Theme } from '../ui/Theme';
 import { ActionState } from '../viewmodels/ActionState';
@@ -10,7 +10,6 @@ import { ActionState } from '../viewmodels/ActionState';
 @ComponentV2
 export struct Cabin {
   @Require @Param api: ApiClient;
-  @Require @Param name: string;
   @Param revision: number = 0;
   @Param returnNote: string = '';
   @Event onNavigate: (route: string, parameter: string) => void = (_: string, __: string) => {};
@@ -18,9 +17,22 @@ export struct Cabin {
   @Local private state: ActionState = new ActionState();
   @Local private data: RoomData | undefined = undefined;
   @Local private selected: RoomLayer | undefined = undefined;
+  private noticeTimer: number = -1;
 
   aboutToAppear(): void {
     void this.load();
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.noticeTimer);
+  }
+
+  private showNotice(message: string): void {
+    clearTimeout(this.noticeTimer);
+    this.state.notice = message;
+    if (message) {
+      this.noticeTimer = setTimeout(() => { this.state.notice = ''; }, 4000);
+    }
   }
 
   @Monitor('revision')
@@ -32,13 +44,19 @@ export struct Cabin {
   private async load(): Promise<void> {
     await this.state.run(async () => {
       this.data = await this.api.get<RoomData>('/room');
-      this.state.notice = this.returnNote;
+      this.showNotice(this.returnNote);
     }, this.onSessionExpired);
   }
 
   private select(id: string): void {
+    if (this.state.busy || (!id && !this.selected)) {
+      return;
+    }
     this.state.error = '';
     this.selected = this.selected?.id === id ? undefined : this.data?.layers.find((layer: RoomLayer) => layer.id === id);
+    if (this.selected) {
+      this.showNotice('');
+    }
   }
 
   private async collect(): Promise<void> {
@@ -46,7 +64,7 @@ export struct Cabin {
       const body: EmptyBody = {};
       const result = await this.api.send<CollectResult>('/room/collect', http.RequestMethod.POST, body);
       this.data = await this.api.get<RoomData>('/room');
-      this.state.notice = result.collected > 0 ? 'Collected ' + result.collected + ' Glimmers.' : 'Everything is collected.';
+      this.showNotice(result.collected > 0 ? 'Collected ' + result.collected + ' Glimmers.' : 'Everything is collected.');
     }, this.onSessionExpired);
   }
 
@@ -57,7 +75,7 @@ export struct Cabin {
         http.RequestMethod.POST, body);
       this.selected = undefined;
       this.data = await this.api.get<RoomData>('/room');
-      this.state.notice = result.name + ' reached level ' + result.level + '.';
+      this.showNotice(result.name + ' reached level ' + result.level + '.');
     }, this.onSessionExpired);
   }
 
@@ -116,7 +134,7 @@ export struct Cabin {
       }
     }
     .id('collect-glimmers')
-    .width(224).height(54)
+    .height(54)
     .padding({ left: 18, right: 18 })
     .backgroundColor(Theme.clay)
     .shadow({ radius: 0, offsetY: 4, color: Theme.clayShadow })
@@ -127,12 +145,17 @@ export struct Cabin {
 
   @Builder
   itemPanel(item: RoomLayer) {
-    Column({ space: 12 }) {
+    Column({ space: 10 }) {
+      if (item.upgrade && item.upgrade.maxLevel > 1) {
+        Text('Level ' + item.upgrade.level + ' of ' + item.upgrade.maxLevel)
+          .fontFamily(Theme.boldFont).fontColor(Theme.muted).fontSize(13)
+      }
       Row({ space: 12 }) {
-        SectionTitle({ title: item.name, description: item.upgrade ? 'Level ' + item.upgrade.level + ' of ' + item.upgrade.maxLevel : '' })
-          .layoutWeight(1)
-        Button('Close').height(44).fontFamily(Theme.boldFont).fontColor(Theme.clay)
-          .backgroundColor(Color.Transparent).onClick(() => { this.selected = undefined; })
+        Text(item.name).fontFamily(Theme.headingFont).fontColor(Theme.cocoa).fontSize(25).layoutWeight(1)
+        if (item.upgrade?.next) {
+          Text('✦ ' + item.upgrade.next.cost).fontFamily(Theme.headingFont).fontSize(22)
+            .fontColor(Theme.gold).accessibilityText(item.upgrade.next.cost + ' Glimmers')
+        }
       }.width('100%')
       if (item.exclusive) {
         Row({ space: 9 }) {
@@ -146,68 +169,99 @@ export struct Cabin {
         ActionButton({ label: 'Open record player', secondary: true, onAction: () => this.onNavigate('vinyl', '') })
       }
       if (item.upgrade?.next) {
+        Text('Upgrade to level ' + item.upgrade.next.level + ' for a new look.')
+          .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(15)
         if (!item.upgrade.next.ready) {
-          Text('Ready in ' + item.upgrade.next.daysLeft + (item.upgrade.next.daysLeft === 1 ? ' day' : ' days'))
-            .fontFamily(Theme.boldFont).fontColor(Theme.muted).fontSize(15)
-          Progress({ value: item.upgrade.next.progress * 100, total: 100 }).color(Theme.sage).width('100%')
+          Column({ space: 7 }) {
+            Text('Ready in ' + item.upgrade.next.daysLeft + (item.upgrade.next.daysLeft === 1 ? ' day' : ' days'))
+              .fontFamily(Theme.boldFont).fontColor(Theme.muted).fontSize(15)
+            Progress({ value: item.upgrade.next.progress * 100, total: 100 }).color(Theme.sage).width('100%')
+          }.padding(12).width('100%').backgroundColor(Theme.sageTint).borderRadius(14)
+            .alignItems(HorizontalAlign.Start)
         } else if ((this.data?.wallet.spendable ?? 0) < item.upgrade.next.cost) {
-          Text('Need ' + (item.upgrade.next.cost - (this.data?.wallet.spendable ?? 0)) + ' more Glimmers')
-            .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(15)
+          ActionButton({ label: 'Need ' + (item.upgrade.next.cost - (this.data?.wallet.spendable ?? 0)) +
+            ' more Glimmers', active: false })
         } else {
-          ActionButton({ label: 'Upgrade for ' + item.upgrade.next.cost + ' Glimmers', active: !this.state.busy,
+          ActionButton({ label: 'Upgrade to level ' + item.upgrade.next.level, active: !this.state.busy,
             testId: 'upgrade-item', onAction: () => { void this.upgrade(item.id); } })
         }
+      } else if (item.id !== 'record-player') {
+        Text((item.upgrade?.maxLevel ?? 1) > 1 ? 'Fully upgraded' : 'This item has no upgrades.')
+          .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(15)
       }
-    }.width('100%').padding(16).backgroundColor(Theme.paper).borderRadius(20)
-      .border({ width: 1, color: Theme.border }).alignItems(HorizontalAlign.Start)
+      if (this.state.error) {
+        Text(this.state.error).fontFamily(Theme.boldFont).fontColor(Theme.clay).fontSize(14)
+      }
+      Button('Not now', { type: ButtonType.Capsule }).height(44).fontFamily(Theme.boldFont)
+        .fontColor(Theme.clay).backgroundColor(Color.Transparent).alignSelf(ItemAlign.Center)
+        .onClick(() => this.select(''))
+    }.width('100%').constraintSize({ maxWidth: 440 }).padding({ top: 19, right: 20, bottom: 8, left: 20 })
+      .backgroundColor(Theme.paper).borderRadius({ topLeft: 28, topRight: 28 })
+      .shadow({ radius: 16, offsetY: -3, color: '#294A2F22' }).alignItems(HorizontalAlign.Start)
+      .id('cabin-item-popover')
+  }
+
+  @Builder
+  header() {
+    Row() {
+      Row({ space: 7 }) {
+        Image($rawfile('cabin-mark.svg')).width(28).height(28).accessibilityLevel('no')
+        Text('Charity Cabin').fontFamily(Theme.headingFont).fontSize(21).fontColor(Theme.cocoa)
+      }.height(42).padding({ left: 8, right: 14 }).backgroundColor('#F2FFF7EC').borderRadius(24)
+      Blank()
+      if (this.data) {
+        GlimmerBalance({ balance: this.data.wallet.balance })
+      }
+    }.width('100%').padding({ top: 12, left: 16, right: 16 })
+      .position({ x: 0, y: 0 }).hitTestBehavior(HitTestMode.Transparent)
+  }
+
+  @Builder
+  floatingActions() {
+    Column({ space: 9 }) {
+      this.navigationButton('Shop', 'shop')
+      this.navigationButton('Impact', 'impact')
+      this.navigationButton('Settings', 'settings')
+    }.position({ right: 14, bottom: 19 }).hitTestBehavior(HitTestMode.Transparent)
+
+    Column({ space: 12 }) {
+      if (this.state.notice || this.state.error) {
+        Text(this.state.error || this.state.notice)
+          .fontFamily(Theme.boldFont).fontSize(14).fontColor(this.state.error ? Theme.clay : Theme.cocoa)
+          .padding({ left: 15, right: 15, top: 10, bottom: 10 }).backgroundColor(Theme.paper).borderRadius(16)
+          .shadow({ radius: 8, offsetY: 2, color: '#244A2F22' })
+      }
+      if (this.data && this.data.wallet.claimable > 0) {
+        this.collectButton(this.data.wallet.claimable)
+      }
+    }.constraintSize({ maxWidth: 238 }).alignItems(HorizontalAlign.Start)
+      .position({ left: 16, bottom: 22 }).hitTestBehavior(HitTestMode.Transparent)
   }
 
   build() {
-    Scroll() {
-      Column({ space: 15 }) {
-        Row({ space: 8 }) {
-          Image($rawfile('cabin-mark.svg')).width(32).height(32).accessibilityText('Charity Cabin logo')
-          Text('Charity Cabin').fontFamily(Theme.headingFont).fontSize(25).fontColor(Theme.cocoa).layoutWeight(1)
-          if (this.data) {
-            GlimmerBalance({ balance: this.data.wallet.balance })
-          }
-        }.width('100%')
-        Feedback({ busy: this.state.busy, error: this.state.error, notice: this.state.notice })
-        if (this.data) {
-          Stack({ alignContent: Alignment.BottomEnd }) {
-            CabinScene({ api: this.api, layers: this.data.layers, interactive: true, showUpgradeBadges: true,
-              spendable: this.data.wallet.spendable, selected: this.selected?.id ?? '',
-              onSelect: (id: string) => this.select(id) })
-            Column({ space: 8 }) {
-              this.navigationButton('Shop', 'shop')
-              this.navigationButton('Impact', 'impact')
-              this.navigationButton('Settings', 'settings')
-            }.margin({ right: 12, bottom: 13 })
-          }
-          .width('100%').aspectRatio(0.96).backgroundColor('#FAEBDA').borderRadius(24).clip(true)
-          .border({ width: 1, color: Theme.border }).id('cabin-scene')
-
-          if (this.selected) {
-            this.itemPanel(this.selected)
-          } else {
-            SectionTitle({ title: this.name + '’s cabin',
-              description: this.data.wallet.claimable ? 'Your Glimmers are ready to collect.' : 'Glimmers arrive with your monthly gift.' })
-            if (this.data.wallet.claimable > 0) {
-              Stack() {
-                this.collectButton(this.data.wallet.claimable)
-              }.width('100%').height(58)
-            } else {
-              Text('All Glimmers collected').fontFamily(Theme.boldFont).fontSize(15).fontColor(Theme.sage)
-                .id('glimmers-empty')
-            }
-          }
+    Stack({ alignContent: Alignment.Bottom }) {
+      if (this.data) {
+        CabinScene({ api: this.api, layers: this.data.layers, fullscreen: true, initialZoom: 1.32,
+          interactive: true, showUpgradeBadges: true, spendable: this.data.wallet.spendable,
+          selected: this.selected?.id ?? '', onSelect: (id: string) => this.select(id) })
+          .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).id('cabin-scene')
+        if (this.selected) {
+          this.itemPanel(this.selected)
+        } else {
+          this.floatingActions()
         }
-        if (this.state.error) {
-          ActionButton({ label: 'Refresh cabin', secondary: true, onAction: () => { void this.load(); } })
-        }
-      }.width('100%').constraintSize({ maxWidth: 560 })
-        .padding({ top: 14, right: 17, bottom: 22, left: 17 }).alignItems(HorizontalAlign.Start)
+      } else {
+        Column({ space: 14 }) {
+          if (this.state.busy) {
+            LoadingProgress().width(40).height(40).color(Theme.clay)
+          } else if (this.state.error) {
+            Text(this.state.error).fontFamily(Theme.bodyFont).fontColor(Theme.clay).textAlign(TextAlign.Center)
+            ActionButton({ label: 'Refresh cabin', secondary: true, onAction: () => { void this.load(); } })
+          }
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+          .constraintSize({ maxWidth: 300 }).padding(20)
       }
-    .width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off).backgroundColor(Theme.cream)
+      this.header()
+    }.width('100%').height('100%').backgroundColor(Theme.cream)
   }
 }

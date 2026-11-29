@@ -108,7 +108,7 @@ struct Index {
           onSignOut: () => { void this.signOut(); }, onSessionExpired: () => this.expire() })
       } else if (this.session.user?.onboarded) {
         Navigation(this.stack) {
-          Cabin({ api: this.session.api, name: this.session.user.name, revision: this.revision,
+          Cabin({ api: this.session.api, revision: this.revision,
             returnNote: this.cabinNote, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
             onSessionExpired: () => this.expire() })
         }.hideTitleBar(true).mode(NavigationMode.Stack).navDestination(this.destination)

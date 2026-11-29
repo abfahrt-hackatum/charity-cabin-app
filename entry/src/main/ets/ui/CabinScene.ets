@@ -48,11 +48,15 @@ export struct CabinScene {
   @Param selected: string = '';
   @Param spendable: number = 0;
   @Param interactive: boolean = false;
+  @Param fullscreen: boolean = false;
+  @Param initialZoom: number = 1;
   @Param showUpgradeBadges: boolean = false;
   @Event onSelect: (id: string) => void = (_: string) => {};
   @Event onMediaLoad: (id: string) => void = (_: string) => {};
   @Event onMediaError: (id: string) => void = (_: string) => {};
   @Local private zoom: number = 1;
+  @Local private viewportWidth: number = 0;
+  @Local private viewportHeight: number = 0;
   @Local private moveX: number = 0;
   @Local private moveY: number = 0;
   @Local private mochiPose: number = 0;
@@ -76,6 +80,7 @@ export struct CabinScene {
   }
 
   aboutToAppear(): void {
+    this.zoom = this.initialZoom;
     if (!this.interactive) {
       return;
     }
@@ -161,7 +166,7 @@ export struct CabinScene {
   }
 
   private toggleZoom(): void {
-    this.zoom = this.zoom > 1 ? 1 : 1.75;
+    this.zoom = this.zoom >= 1.65 ? 1 : 1.85;
     this.moveX = 0;
     this.moveY = 0;
   }
@@ -172,12 +177,28 @@ export struct CabinScene {
     this.startY = this.moveY;
   }
 
+  private stageWidth(): number {
+    return Math.min(this.viewportWidth, this.viewportHeight * WIDTH / HEIGHT);
+  }
+
   private updatePan(event: GestureEvent): void {
     if (this.interactive && this.zoom > 1) {
-      const maxOffset = (this.zoom - 1) * 145;
-      this.moveX = Math.min(maxOffset, Math.max(-maxOffset, this.startX + event.offsetX));
-      this.moveY = Math.min(maxOffset, Math.max(-maxOffset, this.startY + event.offsetY));
+      this.clampPan(this.startX + event.offsetX, this.startY + event.offsetY);
     }
+  }
+
+  private clampPan(x: number, y: number): void {
+    const stageWidth = this.stageWidth();
+    const maxX = Math.max(0, (stageWidth * this.zoom - this.viewportWidth) / 2);
+    const maxY = Math.max(0, (stageWidth * HEIGHT / WIDTH * this.zoom - this.viewportHeight) / 2);
+    this.moveX = Math.min(maxX, Math.max(-maxX, x));
+    this.moveY = Math.min(maxY, Math.max(-maxY, y));
+  }
+
+  private onViewportChange(area: Area): void {
+    this.viewportWidth = Number(area.width);
+    this.viewportHeight = Number(area.height);
+    this.clampPan(this.moveX, this.moveY);
   }
 
   @Builder
@@ -265,7 +286,13 @@ export struct CabinScene {
   }
 
   build() {
-    Stack({ alignContent: Alignment.TopStart }) {
+    Stack({ alignContent: Alignment.Center }) {
+      if (this.fullscreen && this.interactive) {
+        Column()
+          .width('100%').height('100%')
+          .backgroundColor(this.night ? '#211927' : Theme.cream)
+          .onClick(() => this.onSelect(''))
+      }
       Stack({ alignContent: Alignment.TopStart }) {
         Image($rawfile('room.webp'))
           .width('100%').height('100%').objectFit(ImageFit.Fill)
@@ -299,7 +326,8 @@ export struct CabinScene {
           }, (layer: RoomLayer) => layer.id)
         }
       }
-      .width('100%').height('100%')
+      .width(this.fullscreen ? this.stageWidth() : '100%')
+      .height(this.fullscreen ? this.stageWidth() * HEIGHT / WIDTH : '100%')
       .scale({ x: this.zoom, y: this.zoom })
       .translate({ x: this.moveX, y: this.moveY })
       .parallelGesture(GestureGroup(GestureMode.Parallel,
@@ -309,10 +337,7 @@ export struct CabinScene {
           .onActionUpdate((event: GestureEvent) => {
             if (this.interactive) {
               this.zoom = Math.min(2.6, Math.max(1, this.startZoom * event.scale));
-              if (this.zoom === 1) {
-                this.moveX = 0;
-                this.moveY = 0;
-              }
+              this.clampPan(this.moveX, this.moveY);
             }
           }),
         PanGesture({ fingers: 1 })
@@ -327,6 +352,9 @@ export struct CabinScene {
         }
       })
     }
-    .width('100%').aspectRatio(WIDTH / HEIGHT).clip(true)
+    .width('100%').height(this.fullscreen ? '100%' : undefined)
+    .aspectRatio(this.fullscreen ? (this.viewportHeight > 0 ? this.viewportWidth / this.viewportHeight : 1) : WIDTH / HEIGHT)
+    .clip(true)
+    .onAreaChange((_previous: Area, current: Area) => this.onViewportChange(current))
   }
 }
