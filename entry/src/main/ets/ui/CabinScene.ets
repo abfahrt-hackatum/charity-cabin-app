@@ -2,7 +2,7 @@ import { accessibility } from '@kit.AccessibilityKit';
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
-import { FLOOR_HOME, MOCHI_ART, MOCHI_BED_Z, MOCHI_FLOOR_Z, bedFoot, mochiBox } from '../models/MochiGeometry';
+import { FLOOR_HOME, MOCHI_ART, MOCHI_HEIGHT, MOCHI_WIDTH, MOCHI_BED_Z, MOCHI_FLOOR_Z, bedFoot, mochiBox } from '../models/MochiGeometry';
 import { MochiMotion } from '../viewmodels/MochiMotion';
 import { Mochi, MochiSleepGlyph } from './Mochi';
 import { ApiClient } from '../services/ApiClient';
@@ -463,10 +463,13 @@ export struct CabinScene {
         if (layer.vinyl) {
           this.platter(layer.vinyl, layer.z)
         }
-      }, (layer: RoomLayer) => layer.id + layer.url)
+      }, (layer: RoomLayer) => layer.id + layer.url + JSON.stringify(layer.box) + ':' + layer.z)
       if (this.interactive) {
-        Mochi({ motion: this.mochi, unit: this.stageWidth() / CABIN_WIDTH })
-          .position({ x: 0, y: 0 }).zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
+        Stack({ alignContent: Alignment.TopStart }) {
+          Mochi({ motion: this.mochi })
+        }.width(xPercent(MOCHI_WIDTH)).height(yPercent(MOCHI_HEIGHT)).clip(false)
+          .position({ x: xPercent(this.mochi.box().x), y: yPercent(this.mochi.box().y) })
+          .zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
         if (this.night) {
           CabinLight({ layers: this.layers }).zIndex(99990).hitTestBehavior(HitTestMode.None)
         }

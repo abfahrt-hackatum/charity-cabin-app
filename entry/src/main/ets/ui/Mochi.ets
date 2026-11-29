@@ -1,11 +1,10 @@
-import { MOCHI_ART, MOCHI_HEIGHT, MOCHI_WIDTH } from '../models/MochiGeometry';
+import { MOCHI_ART, MOCHI_WIDTH, MOCHI_HEIGHT } from '../models/MochiGeometry';
 import { MochiMotion } from '../viewmodels/MochiMotion';
 import { Theme } from './Theme';
 
 @ComponentV2
 export struct Mochi {
   @Require @Param motion: MochiMotion;
-  @Require @Param unit: number;
 
   build() {
     Stack() {
@@ -21,11 +20,11 @@ export struct Mochi {
             x: this.motion.face * (this.motion.busy ? this.motion.bodyX : this.motion.breathX),
             y: this.motion.busy ? this.motion.bodyY : this.motion.breathY, centerX: '50%', centerY: '100%'
           })
-      }.width('100%').height('100%').clip(false).translate({ y: this.motion.lift * this.unit })
-    }.width(MOCHI_WIDTH * this.unit).height(MOCHI_HEIGHT * this.unit)
+      }.width('100%').height('100%').clip(false).translate({ y: (100 * this.motion.lift / MOCHI_HEIGHT) + '%' })
+    }.width('100%').height('100%')
       .clip(false).translate({
-        x: (this.motion.box().x + this.motion.shiftX) * this.unit,
-        y: (this.motion.box().y + this.motion.shiftY) * this.unit
+        x: (100 * this.motion.shiftX / MOCHI_WIDTH) + '%',
+        y: (100 * this.motion.shiftY / MOCHI_HEIGHT) + '%'
       })
       .rotate({ angle: this.motion.wiggle, centerX: '50%', centerY: '100%' })
       .id(this.motion.happy ? 'cabin-item-mochi-happy' : 'cabin-item-mochi')

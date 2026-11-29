@@ -1,4 +1,4 @@
-import { curves } from '@kit.ArkUI';
+import { curves, FrameCallback } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { Box, RoomLayer } from '../models/Donor';
 import { BED_LAUNCH, FLOOR_HOME, FURNITURE_Z, MOCHI_BED_Z, Outline, Point, SpriteOutline,
@@ -10,7 +10,7 @@ const FLIGHT_CURVE = curves.cubicBezierCurve(0.3, 0.1, 0.5, 1);
 const RISE_CURVE = curves.cubicBezierCurve(0.2, 0.6, 0.4, 1);
 const FALL_CURVE = curves.cubicBezierCurve(0.6, 0, 0.8, 0.4);
 const WIGGLE_CURVE = curves.cubicBezierCurve(0.42, 0, 0.58, 1);
-const EASE_OUT = curves.cubicBezierCurve(0, 0, 0.58, 1);
+
 const DANCE_STOPS: number[] = [0.18, 0.34, 0.5, 0.67, 0.85, 1];
 
 function blend(from: number, to: number, fraction: number): number {
@@ -30,6 +30,19 @@ function randomDelay(min: number, max: number): number {
 
 function wait(ms: number): Promise<void> {
   return new Promise<void>((resolve: () => void) => { setTimeout(resolve, ms); });
+}
+
+class AfterLayout extends FrameCallback {
+  private readonly complete: () => void;
+
+  constructor(complete: () => void) {
+    super();
+    this.complete = complete;
+  }
+
+  onIdle(_remaining: number): void {
+    this.complete();
+  }
 }
 
 @ObservedV2
@@ -65,7 +78,6 @@ export class MochiMotion {
   private bedPending: boolean = false;
   private dancePending: boolean = false;
   private hopFrom?: Box;
-  private hopTarget?: Box;
   private generation: number = 0;
   private idleGeneration: number = 0;
   private queue: Promise<void> = Promise.resolve();
@@ -96,9 +108,9 @@ export class MochiMotion {
         const map = await source.createPixelMap({ desiredPixelFormat: image.PixelMapFormat.RGBA_8888 });
         try {
           const size = (await map.getImageInfo()).size;
-          const stride = map.getBytesNumberPerRow();
-          const data = new ArrayBuffer(Math.max(map.getPixelBytesNumber(), stride * size.height));
-          await map.readPixelsToBuffer(data);
+          const stride = size.width * 4;
+          const data = new ArrayBuffer(stride * size.height);
+          await map.readPixels({ pixels: data, stride, offset: 0, region: { x: 0, y: 0, size } });
           this.pixels.set(url, { nw: size.width, nh: size.height,
             bottom: bottomRows(new Uint8Array(data), size.width, size.height, stride) });
           this.updateOutlines();
@@ -155,7 +167,6 @@ export class MochiMotion {
     this.onBed = null;
     this.flightZ = undefined;
     this.hopFrom = undefined;
-    this.hopTarget = undefined;
     this.bedPending = false;
     this.dancePending = false;
     this.busy = false;
@@ -341,84 +352,63 @@ export class MochiMotion {
     }
     this.hopFrom = from;
     this.setBusy(true);
-    const context = this.context;
-    if (!context) {
+    await this.animate(Math.round(110 + 60 * size), Curve.EaseOut,
+      () => this.setBody(1.1 + 0.08 * size, 0.88 - 0.06 * size));
+    if (!this.canMove(generation)) {
+      return;
+    }
+    if (!toBed && !free(target, this.outlines) && (size > 0 || free(start, this.outlines))) {
+      this.hopFrom = undefined;
+      this.setBody(1, 1);
       this.setBusy(false);
       return;
     }
-    const anticipation = Math.round(110 + 60 * size);
-    const flight = Math.round(300 + 380 * size);
-    const landing = Math.round(260 + 120 * size);
-    const total = anticipation + flight + landing;
-    const dx = target.x - start.x;
-    const dy = target.y - start.y;
-    const lift = Math.abs(dy) / 2 + (22 + 70 * size) * (dy < -40 ? 0.35 : 1);
+    const dx = start.x - target.x;
+    const dy = start.y - target.y;
+    const ms = Math.round(300 + 380 * size);
+    const lift = Math.abs(dy) / 2 + (22 + 70 * size) * (dy > 40 ? 0.35 : 1);
     const endZ = toBed ? 2 * MOCHI_BED_Z : floorZIndex(this.outlines, mochiBox(target));
-    const squashX = 1.1 + 0.08 * size;
-    const squashY = 0.88 - 0.06 * size;
-
-    // Keep the visual anchor at take-off throughout flight. The display clock
-    // drives all transforms from the same timestamp, even across dropped frames.
+    // The layout anchor and inverse translation change together. Only the
+    // three child transforms animate, independently of furniture placement.
+    this.onBed = toBed;
+    this.at = point;
     this.flightZ = Math.max(startZ, endZ);
-    this.hopTarget = mochiBox(target);
-    const clock = context.createAnimator({ duration: total, easing: 'linear', delay: 0,
-      fill: 'forwards', direction: 'normal', iterations: 1, begin: 0, end: 1 });
-    await new Promise<void>((resolve: () => void) => {
-      clock.oncancel = resolve;
-      clock.onfinish = resolve;
-      clock.onframe = (progress: number) => {
-        if (!this.canMove(generation)) {
-          clock.cancel();
-          return;
-        }
-        const elapsed = progress * total;
-        if (elapsed < anticipation) {
-          const t = EASE_OUT.interpolate(elapsed / anticipation);
-          this.setBody(blend(1, squashX, t), blend(1, squashY, t));
-          return;
-        }
-        const t = Math.min(1, (elapsed - anticipation) / flight);
-        const travel = FLIGHT_CURVE.interpolate(t);
-        this.shiftX = dx * travel;
-        this.shiftY = dy * travel;
-        this.lift = liftAt(t, lift);
-        if (t < 1) {
-          if (t < 0.45) {
-            this.setBody(blend(0.86, 1, t / 0.45), blend(1.16, 1, t / 0.45));
-          } else {
-            this.setBody(blend(1, 0.94, (t - 0.45) / 0.55), blend(1, 1.07, (t - 0.45) / 0.55));
-          }
-          return;
-        }
-        this.flightZ = endZ;
-        const settle = EASE_OUT.interpolate((elapsed - anticipation - flight) / landing);
-        if (settle < 0.45) {
-          this.setBody(blend(1.16 + 0.06 * size, 0.95, settle / 0.45),
-            blend(0.84 - 0.04 * size, 1.05, settle / 0.45));
-        } else if (settle < 0.75) {
-          this.setBody(blend(0.95, 1.02, (settle - 0.45) / 0.3), blend(1.05, 0.98, (settle - 0.45) / 0.3));
-        } else {
-          this.setBody(blend(1.02, 1, (settle - 0.75) / 0.25), blend(0.98, 1, (settle - 0.75) / 0.25));
-        }
-      };
-      clock.play();
-    });
+    this.shiftX = dx;
+    this.shiftY = dy;
+    this.setBody(0.86, 1.16);
+    const context = this.context;
+    if (context) {
+      await new Promise<void>((resolve: () => void) => context.postFrameCallback(new AfterLayout(resolve)));
+    }
+    if (!this.canMove(generation)) {
+      return;
+    }
+    const half = Math.round(ms / 2);
+    const stretch = Math.round(ms * 0.45);
+    await Promise.all([
+      this.animate(ms, FLIGHT_CURVE, () => { this.shiftX = 0; this.shiftY = 0; }),
+      this.keyframes([
+        { duration: half, curve: RISE_CURVE, event: () => { this.lift = -lift; } },
+        { duration: ms - half, curve: FALL_CURVE, event: () => { this.lift = 0; } }
+      ]),
+      this.keyframes([
+        this.bodyFrame(stretch, 1, 1, Curve.Linear, generation),
+        this.bodyFrame(ms - stretch, 0.94, 1.07, Curve.Linear, generation)
+      ])
+    ]);
     if (this.canMove(generation)) {
-      this.at = point;
-      this.onBed = toBed;
-      this.shiftX = 0;
-      this.shiftY = 0;
-      this.lift = 0;
       this.flightZ = undefined;
       this.hopFrom = undefined;
-      this.hopTarget = undefined;
-      this.setBody(1, 1);
-      this.setBusy(false);
+      this.setBody(1.16 + 0.06 * size, 0.84 - 0.04 * size);
+      await this.settle(Math.round(260 + 120 * size), generation);
+      if (this.canMove(generation)) {
+        this.setBusy(false);
+      }
     }
   }
 
   tapAt(x: number, y: number): boolean {
-    const box = this.hopTarget ?? this.box();
+    const box = this.box();
     const start = this.hopFrom;
     if (start) {
       const middle: Box = { x: (start.x + box.x) / 2, y: (start.y + box.y) / 2, w: box.w, h: box.h };
@@ -482,7 +472,7 @@ export class MochiMotion {
       return;
     }
     for (const stop of hops(this.at, to)) {
-      if (!active()) {
+      if (!active() || (free(this.at, this.outlines) && !walkable(this.at, stop, this.outlines))) {
         return;
       }
       await this.hop(stop, false, 0, generation);
@@ -522,6 +512,10 @@ export class MochiMotion {
     }
   }
 
+  private atLaunch(): boolean {
+    return Math.hypot(this.at.x - this.launch.x, this.at.y - this.launch.y) < 4;
+  }
+
   private async goToSleep(generation: number): Promise<void> {
     const bedtime = (): boolean => this.canMove(generation) && this.sleepy;
     if (this.bed && !this.sitting()) {
@@ -532,7 +526,7 @@ export class MochiMotion {
         }
       }
       await this.walk(this.launch, bedtime, generation);
-      if (bedtime() && this.bed) {
+      if (bedtime() && this.atLaunch() && this.bed) {
         await this.hop(this.launch, true, 1, generation);
       }
     }
@@ -566,7 +560,7 @@ export class MochiMotion {
         await wait(1100);
         if (active() && this.bed && !this.sitting()) {
           await this.walk(this.launch, active, generation);
-          if (active() && this.bed) {
+          if (active() && this.atLaunch() && this.bed) {
             await this.hop(this.launch, true, 1, generation);
           }
         }
@@ -582,7 +576,7 @@ export class MochiMotion {
       } else if (this.bed && Math.random() < 0.5 && walkable(this.at, this.launch, this.outlines)) {
         await this.walk(this.launch, active, generation);
         await wait(randomDelay(300, 700));
-        if (active() && this.bed) {
+        if (active() && this.atLaunch() && this.bed) {
           await this.hop(this.launch, true, 1, generation);
         }
       } else {
