@@ -1,6 +1,8 @@
 # Native integration research — Charity Cabin
 
-Research date: 2026-11-29. Status: **recommendation only; nothing in this document is implemented.** No application code, backend code, manifest, signing configuration or submission record was changed.
+Research date: 2026-11-29. Implementation status: **approved and implemented on 2026-11-29.** This document records the pre-implementation research and recommendation; observed results are in [TEST_REPORT.md](TEST_REPORT.md). The research itself changed no application or backend code.
+
+Post-implementation revision: the shipped widget is image-only and shows the complete cabin at 2×2/4×4. The text/balance widget described below is historical.
 
 This document answers one question: **which meaningful native HarmonyOS/OpenHarmony integration should Charity Cabin add for the hackaTUM 2026 Huawei Challenge, given that the submission is a Path A native application and there is very little time left?**
 
@@ -584,7 +586,7 @@ Weights: implementation speed/feasibility 30%, reliability on the actual phone 2
 
 Implement **C1, the Cabin home-screen widget**, as the single new native integration. It is the best combination of genuine user value, visible platform use and feasible implementation on the current SDK. It also strengthens the existing Unification story without requiring a second device, a Huawei account, an AGC approval, a new backend service or a risky permission.
 
-**Do not implement C1 until the owner approves this document.** The executable plan for C1 plus the notification fallback is in [NATIVE_INTEGRATION_IMPLEMENTATION_PLAN.md](NATIVE_INTEGRATION_IMPLEMENTATION_PLAN.md).
+This recommendation was approved and implemented. The executable plan for C1 plus the notification fallback is in [NATIVE_INTEGRATION_IMPLEMENTATION_PLAN.md](NATIVE_INTEGRATION_IMPLEMENTATION_PLAN.md); observed results are in [TEST_REPORT.md](TEST_REPORT.md).
 
 ### 7.2 Proposed user experience
 

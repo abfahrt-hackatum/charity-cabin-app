@@ -38,6 +38,9 @@
 - [ ] A visual web reload after the native furnishing purchase is still needed. The API integration suite verifies consistent shared-service/D1 state, but the host browser UI was unavailable for a post-purchase capture.
 - [x] The postcard PNG was saved by the system picker to Downloads and visible in Files; no third-party share URL is created.
 - [x] The Huawei debug HAP opened the HarmonyOS share sheet. The Oniro emulator kept the save action available when its share chooser could not open.
+- [x] The Cabin service widget can be added at 2×2 or 4×4 and shows only the donor's complete current cabin, including furnishings and Mochi. The PNG is transparent around the cabin; the launcher draws its own backplate. Verified on the Huawei handset. Evidence: `evidence/native/widget-phone-4x4.jpeg`, `evidence/native/widget-phone-2x2.jpeg`.
+- [x] The optional Cabin + stats widget shows the complete cabin with total given, Glimmer balance and next-gift countdown. On the Huawei handset it showed €1200 / 267 Glimmers / 29 days, then updated to 302 Glimmers / 22 days after collecting. Evidence: `evidence/native/widget-phone-stats.jpeg`.
+- [x] Local cabin reminders can be enabled in Settings; preview and demo fast-forward post one notification, and “Open cabin” opens the cabin. Evidence: `evidence/native/notification-oniro.jpeg`. The inactivity check runs on the next foreground after three days; fast-forward is the deterministic demo path.
 
 ## Scope boundaries
 

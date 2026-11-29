@@ -1,0 +1,39 @@
+{
+  "forms": [
+    {
+      "name": "cabin",
+      "displayName": "$string:widget_display_name",
+      "description": "$string:widget_desc",
+      "src": "./ets/widget/pages/CabinCard.ets",
+      "uiSyntax": "arkts",
+      "isDefault": true,
+      "isDynamic": true,
+      "transparencyEnabled": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "4*4",
+      "supportDimensions": [
+        "2*2",
+        "4*4"
+      ],
+      "formConfigAbility": "ability://EntryAbility"
+    },
+    {
+      "name": "cabin_stats",
+      "displayName": "$string:widget_stats_display_name",
+      "description": "$string:widget_stats_desc",
+      "src": "./ets/widget/pages/CabinStatsCard.ets",
+      "uiSyntax": "arkts",
+      "isDefault": false,
+      "isDynamic": true,
+      "transparencyEnabled": true,
+      "updateEnabled": true,
+      "updateDuration": 1,
+      "defaultDimension": "4*4",
+      "supportDimensions": [
+        "4*4"
+      ],
+      "formConfigAbility": "ability://EntryAbility"
+    }
+  ]
+}

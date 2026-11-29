@@ -1,8 +1,12 @@
 import { common } from '@kit.AbilityKit';
 import { accessibility } from '@kit.AccessibilityKit';
 import { http } from '@kit.NetworkKit';
-import { CollectResult, EmptyBody, RoomData, RoomLayer, UpgradeResult } from '../models/Donor';
+import { CollectResult, EmptyBody, PostcardData, RoomData, RoomLayer, UpgradeResult } from '../models/Donor';
 import { refreshCabinWallpaper } from '../platform/CabinWallpaper';
+import { CabinNotice } from '../platform/CabinNotice';
+import { summaryFromRoom } from '../platform/CabinSummary';
+import { statsFromRoom } from '../platform/WidgetStats';
+import { publishCabin } from '../platform/WidgetPublisher';
 import { ApiClient } from '../services/ApiClient';
 import { CabinAnimation, CabinScene } from '../ui/CabinScene';
 import { ActionButton, CabinToast, Glimmer, GlimmerBalance } from '../ui/Controls';
@@ -19,6 +23,7 @@ const FLY_SPARKS: number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 export struct Cabin {
   @Require @Param api: ApiClient;
   @Param revision: number = 0;
+  @Param noticeDays: number = 0;
   @Param roomVisible: boolean = true;
   @Param wallpaperOwner: string = '';
   @Param returnNote: string = '';
@@ -28,6 +33,7 @@ export struct Cabin {
   @Event onSessionExpired: () => void = () => {};
   @Local private state: ActionState = new ActionState();
   @Local private data: RoomData | undefined = undefined;
+  @Local private totalGivenCents: number = 0;
   @Local private selected: RoomLayer | undefined = undefined;
   @Local private sceneAnimation?: CabinAnimation;
   @Local private flyCount: number = 0;
@@ -74,11 +80,20 @@ export struct Cabin {
     this.data = room;
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     void refreshCabinWallpaper(context, this.api, this.wallpaperOwner, room.layers);
+    const summary = summaryFromRoom(room);
+    void publishCabin(context, this.api, room.layers, statsFromRoom(room, this.totalGivenCents));
+    void CabinNotice.evaluate(context, summary, this.noticeDays);
   }
 
   private async load(): Promise<void> {
     await this.state.run(async () => {
       const data = await this.api.get<RoomData>('/room');
+      try {
+        const postcard = await this.api.get<PostcardData>('/share');
+        this.totalGivenCents = postcard.stats.totalCents;
+      } catch (_) {
+        // Keep the previous total if the share summary is unavailable.
+      }
       this.sceneAnimation = this.returnAnimation;
       this.setRoom(data);
       this.showNotice(this.returnNote);
@@ -170,7 +185,11 @@ export struct Cabin {
       const body: EmptyBody = {};
       const result = await this.api.send<CollectResult>('/room/collect', http.RequestMethod.POST, body);
       this.flyGlimmers(result.collected);
-      this.data = await this.api.get<RoomData>('/room');
+      const room = await this.api.get<RoomData>('/room');
+      this.data = room;
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      await CabinNotice.clear(context);
+      void publishCabin(context, this.api, room.layers, statsFromRoom(room, this.totalGivenCents));
       this.showNotice(result.collected > 0 ? 'Collected ' + result.collected + ' Glimmers.' : 'Everything is collected.');
     }, this.onSessionExpired);
   }

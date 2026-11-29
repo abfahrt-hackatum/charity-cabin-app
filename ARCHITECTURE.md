@@ -152,6 +152,8 @@ The Vite process uses the backend's isolated native-demo mode, local Wrangler D1
 - `@kit.CoreFileKit` picker and file I/O: `DocumentViewPicker` user-selected PNG destination and Studio image selection.
 - HarmonyOS System Share loads when the system advertises the capability. The app attempts the system Want chooser on other builds. [System Share documentation](https://developer.huawei.com/consumer/en/doc/harmonyos-references/share-system-share/)
 - `@kit.AbilityKit` system browser link: hosted checkout handoff when configured.
+- `@kit.FormKit`: two service widgets — the image-only `Cabin` (`2*2`/`4*4`) and `Cabin + stats` (`4*4`). The app composites the current room layers and Mochi into a transparent 900×900 PNG with `OffscreenCanvas`; the stats variant bakes total given (`/share`), Glimmer balance and next-gift days into a second PNG. The provider serves the image matching each form, and updates use `formImages` with a changing stats key so the launcher refreshes it. No widget permission or backend endpoint.
+- `@kit.NotificationKit` + `@kit.AbilityKit` `wantAgent`: opt-in local cabin reminders. The fast-forward path publishes one notification per action; the inactivity path checks the foreground gap. Tapping opens the cabin through `RouteIntent`.
 - OpenHarmony UI test tools and HDC: Hypium tests, installation, launch, logs, screenshots, hierarchy and touch/text input.
 
 The physical Huawei phone opened the OS share sheet for the postcard. The Oniro emulator wrote the PNG through the OS file picker. The emulator lacks a compatible share chooser, so sharing there shows recovery guidance and keeps **Save postcard** available.

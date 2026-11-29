@@ -3,6 +3,7 @@ import { http } from '@kit.NetworkKit';
 import { Allocation, CheckoutStatus, GivingBody, GivingNgo, GivingResult, PaymentConfirmation,
   SettingsData, TimeResult, TimeStep, UnlockedReward } from '../models/Donor';
 import { openCheckout } from '../platform/ExternalLink';
+import { CabinNotice } from '../platform/CabinNotice';
 import { ApiClient } from '../services/ApiClient';
 import { ActionButton, Feedback, Field, PageHeader, SectionTitle } from '../ui/Controls';
 import { AllocationSliders } from '../ui/GivingControls';
@@ -26,8 +27,10 @@ export struct Settings {
   @Local private showOrgs: boolean = false;
   @Local private confirm?: PaymentConfirmation = undefined;
   @Local private checkoutUrl: string = '';
+  @Local private remindersEnabled: boolean = false;
 
   aboutToAppear(): void {
+    this.remindersEnabled = CabinNotice.isEnabled(this.getUIContext().getHostContext() as common.UIAbilityContext);
     void this.load();
   }
 
@@ -100,7 +103,37 @@ export struct Settings {
       const unlocked = result.unlocked.map((reward: UnlockedReward) => reward.name).join(', ');
       this.state.notice = 'Demo clock moved forward ' + days + (days === 1 ? ' day.' : ' days.') +
         (unlocked ? ' Unlocked ' + unlocked + '.' : '');
+      try {
+        await CabinNotice.onFastForward(this.getUIContext().getHostContext() as common.UIAbilityContext,
+          this.api, days);
+      } catch (_) {
+        // The clock jump succeeded; a reminder failure must not break Settings.
+      }
     }, this.onSessionExpired);
+  }
+
+  private async toggleReminders(): Promise<void> {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    if (this.remindersEnabled) {
+      await CabinNotice.setEnabled(context, false);
+      this.remindersEnabled = false;
+      this.state.notice = 'Cabin reminders are off.';
+      return;
+    }
+    const granted = await CabinNotice.setEnabled(context, true);
+    this.remindersEnabled = granted;
+    this.state.notice = granted ? 'Cabin reminders are on.' :
+      'Notifications are off. Enable them in the system settings.';
+  }
+
+  private async previewReminder(): Promise<void> {
+    try {
+      const shown = await CabinNotice.preview(this.getUIContext().getHostContext() as common.UIAbilityContext,
+        this.api);
+      this.state.notice = shown ? 'Reminder sent.' : 'Enable cabin reminders first.';
+    } catch (_) {
+      this.state.error = 'Could not send the reminder.';
+    }
   }
 
   @Builder
@@ -173,6 +206,20 @@ export struct Settings {
                 onAction: () => { void this.advance(7); } })
               ActionButton({ label: 'Skip a month', testId: 'skip-month', secondary: true, active: !this.state.busy,
                 onAction: () => { void this.advance(30); } })
+            }
+            Divider().color(Theme.border).margin({ top: 8 })
+            SectionTitle({ title: 'Cabin reminders',
+              description: 'A gentle nudge when Glimmers are waiting. One reminder per fast-forward.' })
+            ActionButton({ label: this.remindersEnabled ? 'Turn off cabin reminders' : 'Turn on cabin reminders',
+              testId: 'toggle-reminders', secondary: true, active: !this.state.busy,
+              onAction: () => { void this.toggleReminders(); } })
+            ActionButton({ label: 'Preview reminder', testId: 'preview-reminder', secondary: true,
+              active: !this.state.busy, onAction: () => { void this.previewReminder(); } })
+            if (!this.remindersEnabled) {
+              ActionButton({ label: 'Open notification settings', testId: 'notification-settings', secondary: true,
+                active: !this.state.busy, onAction: () => {
+                  void CabinNotice.openSettings(this.getUIContext().getHostContext() as common.UIAbilityContext);
+                } })
             }
             Divider().color(Theme.border).margin({ top: 8 })
             SectionTitle({ title: 'Account', description: this.data.email })

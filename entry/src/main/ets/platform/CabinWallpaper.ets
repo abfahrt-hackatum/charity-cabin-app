@@ -7,6 +7,7 @@ import { image } from '@kit.ImageKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
+import { WidgetStats } from './WidgetStats';
 import { cabinLayers, CABIN_WIDTH, CABIN_HEIGHT } from '../ui/CabinScene';
 import { Theme } from '../ui/Theme';
 
@@ -102,6 +103,116 @@ export async function renderCabinWallpaper(context: common.UIAbilityContext, api
   }
   canvas.restore();
   return canvas.getPixelMap(0, 0, width, height);
+}
+
+function drawWidgetStats(canvas: OffscreenCanvasRenderingContext2D, size: number, stats: WidgetStats): void {
+  const pad = Math.round(size * 0.04);
+  canvas.fillStyle = '#4A2F22';
+  canvas.textBaseline = 'top';
+  canvas.textAlign = 'left';
+  canvas.font = 'bold 20px sans-serif';
+  canvas.fillText('GIVEN', pad, pad);
+  canvas.font = 'bold 36px sans-serif';
+  canvas.fillText(stats.totalGiven, pad, pad + 26);
+  canvas.textAlign = 'right';
+  canvas.font = 'bold 20px sans-serif';
+  canvas.fillText('GLIMMERS', size - pad, pad);
+  canvas.font = 'bold 36px sans-serif';
+  canvas.fillText(stats.glimmers, size - pad, pad + 26);
+
+  canvas.textAlign = 'left';
+  canvas.textBaseline = 'bottom';
+  canvas.font = 'bold 20px sans-serif';
+  canvas.fillText('NEXT GIFT', pad, size - pad - 54);
+  canvas.font = 'bold 36px sans-serif';
+  canvas.fillText(stats.nextGift, pad, size - pad);
+
+  canvas.textAlign = 'right';
+  canvas.font = 'bold 18px sans-serif';
+  canvas.fillStyle = '#765441';
+  canvas.fillText('Charity Cabin', size - pad, size - pad);
+}
+
+/** Renders the current cabin (room + furnishings + Mochi + vinyl) onto a transparent square. */
+export async function writeCabinWidgetPng(context: common.UIAbilityContext, api: ApiClient | undefined,
+  layers: RoomLayer[], size: number, stats?: WidgetStats): Promise<void> {
+  const destination = context.filesDir + (stats ? '/cabin-stats-widget.png' : '/cabin-widget.png');
+  const cache = preferences.getPreferencesSync(context, { name: 'charity_cabin_widget_image' });
+  const key = artKey(layers) + '|' + size + '|' + (api ? api.address() : 'signed-out') +
+    (stats ? '|' + stats.totalGiven + '|' + stats.glimmers + '|' + stats.nextGift : '|plain');
+  try {
+    if (cache.getSync('art', '') === key && fileIo.accessSync(destination)) {
+      return;
+    }
+  } catch (_) {
+    // Render below if the cache cannot be read.
+  }
+  const canvas = new OffscreenCanvasRenderingContext2D(size, size, new RenderingContextSettings(true),
+    LengthMetricsUnit.PX);
+  const margin = Math.round(size * 0.01);
+  const fit = Math.min((size - margin * 2) / CABIN_WIDTH, (size - margin * 2) / CABIN_HEIGHT);
+  canvas.save();
+  canvas.translate((size - CABIN_WIDTH * fit) / 2, (size - CABIN_HEIGHT * fit) / 2);
+  canvas.scale(fit, fit);
+  const room = await context.resourceManager.getRawFileContent('room.webp');
+  await drawSprite(canvas, room.buffer as ArrayBuffer, { x: 0, y: 0, w: CABIN_WIDTH, h: CABIN_HEIGHT });
+
+  const sprites = cabinLayers(layers);
+  for (let index = 0; index < sprites.length; index++) {
+    const layer = sprites[index];
+    let artwork: ArrayBuffer;
+    if (layer.id === 'mochi') {
+      artwork = (await context.resourceManager.getRawFileContent(layer.url)).buffer as ArrayBuffer;
+    } else if (api) {
+      artwork = await api.mediaBytes(layer.url);
+    } else {
+      continue;
+    }
+    await drawSprite(canvas, artwork, layer.box);
+    if (layer.vinyl) {
+      drawVinyl(canvas, layer.vinyl);
+    }
+  }
+  canvas.restore();
+  if (stats) {
+    drawWidgetStats(canvas, size, stats);
+  }
+
+  const encoder = image.createImagePacker();
+  try {
+    const bitmap = canvas.getPixelMap(0, 0, size, size);
+    let bytes: ArrayBuffer;
+    try {
+      bytes = await encoder.packToData(bitmap, { format: 'image/png', quality: 100 });
+    } finally {
+      await bitmap.release();
+    }
+    const temporary = destination + '.tmp';
+    const file = fileIo.openSync(temporary,
+      fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+    try {
+      let offset = 0;
+      while (offset < bytes.byteLength) {
+        const written = fileIo.writeSync(file.fd, bytes.slice(offset));
+        if (written <= 0) {
+          throw new Error('Could not write the cabin widget image.');
+        }
+        offset += written;
+      }
+    } finally {
+      fileIo.closeSync(file);
+    }
+    try {
+      fileIo.unlinkSync(destination);
+    } catch (_) {
+      // The first render has no previous image.
+    }
+    fileIo.renameSync(temporary, destination);
+    cache.putSync('art', key);
+    await cache.flush();
+  } finally {
+    await encoder.release();
+  }
 }
 
 export async function wallpaperSyncEnabled(context: common.UIAbilityContext, owner: string): Promise<boolean> {

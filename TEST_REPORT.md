@@ -111,6 +111,29 @@ The local `dist/charity-cabin-rehearsal.mp4` is a captioned edit of live emulato
 - **Handset verification** Huawei CLI `verify-app` confirmed the code signature. Containerized HDC installed the exact artifact over USB on HarmonyOS 7/API 26. `aa start -b org.charitycabin.app -a EntryAbility -m entry` succeeded, the signed-in app opened Impact and Huawei System Share. The owner confirmed the share action worked.
 - **Handset profile** The device-bound Huawei debug profile expires December 12, 2026 at 23:33 UTC. This local HAP embeds the debug profile and is for the registered handset. The Oniro HAP remains the emulator artifact.
 
+## Widget and notification (2026-11-29)
+
+| Check | Result | Evidence/notes |
+| --- | --- | --- |
+| Final ArkTS lint | Pass, 0 errors, 78 warnings | Warnings are the existing platform/exception-handling and permission diagnostics plus the new widget/animation diagnostics; no error blocks the build. |
+| Final signed build | Pass | `scripts/dev build` completed; `dist/charity-cabin.hap` SHA-256 `62949d8243f5c3c9b147e4d11c271254445d24b871ff13d772a1b23b75af199f`, 2,546,297 bytes. |
+| Widget registration | Pass | `bm dump -n org.charitycabin.app` shows `CabinFormAbility` with `extensionTypeName: form`; the packaged `form_config.json` declares image-only 2×2/4×4 and stats 4×4. |
+| Widget creation and placement | Pass | The Huawei handset widget manager listed both sizes. A 4×4 and a 2×2 card were placed on the phone; the 4×4 also placed on Oniro. Both cards survived app force-stop. |
+| Image-only widget | Pass | The image-only card renders the live room layers and Mochi: fireplace, bookshelf, bed, desk, rug, plants and Mochi in the observed cabin. The renderer uses `/room` layers, a 900×900 transparent PNG and an art-keyed cache; balance-only changes do not re-render, while furnishing/upgrade changes do. |
+| Cabin + stats widget | Pass | The phone listed “Cabin + stats” and placed the 4×4 variant. It showed €1200 given, 267 Glimmers and 29 days; after a collect it updated to 302 Glimmers and 22 days. Stats are baked into a second PNG and the binding uses a changing `statsKey`, which forces the launcher to refresh the image. |
+| Widget tap | Pass | Tapping the phone widget opened the cabin. |
+| Widget persistence | Pass | The 4×4 phone card remained after force-stopping the app. The 2×2 card was placed and rendered; both sizes are listed in the picker. A dimension/five-tuple change removes an existing card by design, so the final build requires one re-add. |
+| Transparency and host backplate | Known limitation | The generated PNG is RGBA with transparent corners. Both launchers draw their own cream/white card backplate; third-party background transparency (`transparencyEnabled`) was not honored. The card background was set to the app cream so the backplate reads as part of the cabin. |
+| Notification opt-in and preview | Pass | Enabling reminders showed the system permission dialog. Oniro preview posted “Your Glimmers are ready” with 25 Glimmers; Huawei preview posted “Mochi is missing you”. |
+| Fast-forward notification | Pass | Oniro “Skip a week” posted one notification for 60 Glimmers. Huawei “Skip a day” posted one “Your Glimmers are ready” notification for 5 Glimmers. The fixed ID replaced older reminders; no duplicate was observed. |
+| Notification action | Pass | On the Huawei handset, “Open cabin” opened the app at the cabin. |
+| Inactivity path | Implemented, unit-tested | The same publish path is used after a ≥3-day foreground gap. The 3-day/dedupe predicates pass in the device unit suite; no three-day wall-clock wait was performed. |
+| Pure unit tests | Pass, 4/4 | `scripts/dev test --class CabinSummary` passed `mapsRoomToSafeSummary`, `signedOutSummaryHasNoDonorData`, `prefersReadyGlimmers`, and `inactivityNeedsThreeDaysAndIsDeduped`. |
+| Full Hypium regression | Not rerun in this pass | The suite requires the seeded donor fixture and changes read/giving state. The filtered pure suite and lint/build passed; the broader suite remains to be rerun before submission. |
+| Huawei handset artifact | Pass | `dist/charity-cabin-huawei-room.hap` SHA-256 `a366c945a9a692330226204e375029de22d30f5ec8b38e069d151e2a57f39f98`, 2,547,731 bytes. Installed in place and launched. |
+
+**Known limitations.** True notification delivery after the app is terminated is not implemented; a local notification cannot fire while the process is dead. The inactivity rule is evaluated on the next foreground, and the fast-forward trigger is the deterministic demo path. The widget shows a rendered snapshot of the current cabin; Mochi is static and continuous jumping would require an interactive/LiveForm card and was not attempted. Oniro's launcher may cache the widget surface until restart; the handset does not show that behavior in the observed runs.
+
 ## Remaining verification and submission actions
 
 - The Huawei handset opened the share sheet from an existing signed-in session. Full handset sign-in and cabin mutation coverage remains separate from this check.

@@ -11,6 +11,30 @@
     {
       "name": "EntryAbility_label",
       "value": "Charity Cabin"
+    },
+    {
+      "name": "CabinFormAbility_label",
+      "value": "Cabin widget"
+    },
+    {
+      "name": "CabinFormAbility_desc",
+      "value": "Shows your cabin on the home screen"
+    },
+    {
+      "name": "widget_display_name",
+      "value": "Cabin"
+    },
+    {
+      "name": "widget_desc",
+      "value": "Your complete cabin, exactly as you left it"
+    },
+    {
+      "name": "widget_stats_display_name",
+      "value": "Cabin + stats"
+    },
+    {
+      "name": "widget_stats_desc",
+      "value": "Your cabin with giving, Glimmers and next gift"
     }
   ]
 }

@@ -10,6 +10,9 @@ import { Studio } from '../screens/Studio';
 import { Vinyl } from '../screens/Vinyl';
 import { Wallpaper } from '../screens/Wallpaper';
 import { disableWallpaperSync } from '../platform/CabinWallpaper';
+import { CabinNotice } from '../platform/CabinNotice';
+import { RouteIntent } from '../platform/RouteIntent';
+import { publishSignedOut } from '../platform/WidgetPublisher';
 import { ApiError, errorMessage } from '../services/ApiClient';
 import { CabinAnimation } from '../ui/CabinScene';
 import { Feedback } from '../ui/Controls';
@@ -26,8 +29,10 @@ struct Index {
   @Local private foreground: boolean = true;
   @Local private cabinNote: string = '';
   @Local private cabinAnimation?: CabinAnimation;
+  @Local private inactiveDays: number = 0;
   private onboardingBack: () => boolean = () => false;
   private cabinBack: () => boolean = () => false;
+  private routeEvent: (route: string) => void = (route: string) => { this.applyRoute(route); };
 
   onBackPress(): boolean {
     return this.onboardingBack() || (this.stack.size() === 0 && this.cabinBack());
@@ -36,13 +41,18 @@ struct Index {
   private appState: ApplicationStateChangeCallback = {
     onApplicationForeground: () => {
       this.foreground = true;
+      this.inactiveDays = CabinNotice.markForeground(this.context());
+      void CabinNotice.clear(this.context());
       if (this.session.user?.onboarded && this.session.user.role === 'donor' && this.stack.size() === 0) {
         this.cabinNote = '';
         this.cabinAnimation = undefined;
         this.revision++;
       }
     },
-    onApplicationBackground: () => { this.foreground = false; }
+    onApplicationBackground: () => {
+      this.foreground = false;
+      CabinNotice.markActive(this.context());
+    }
   };
 
   aboutToAppear(): void {
@@ -51,11 +61,13 @@ struct Index {
     fonts.registerFont({ familyName: Theme.bodyFont, familySrc: $rawfile('nunito-400.ttf') });
     fonts.registerFont({ familyName: Theme.boldFont, familySrc: $rawfile('nunito-700.ttf') });
     this.context().getApplicationContext().on('applicationStateChange', this.appState);
-    this.restore();
+    this.context().eventHub.on('charitycabin.route', this.routeEvent);
+    void this.restore();
   }
 
   aboutToDisappear(): void {
     this.context().getApplicationContext().off('applicationStateChange', this.appState);
+    this.context().eventHub.off('charitycabin.route', this.routeEvent);
   }
 
   private context(): common.UIAbilityContext {
@@ -66,8 +78,22 @@ struct Index {
     return this.session.user ? this.session.api.address() + '|' + this.session.user.id : '';
   }
 
-  private restore(): void {
-    void this.session.open(this.context());
+  private async restore(): Promise<void> {
+    this.inactiveDays = CabinNotice.markForeground(this.context());
+    await this.session.open(this.context());
+    this.applyRoute(RouteIntent.take());
+  }
+
+  private applyRoute(route: string): void {
+    const user = this.session.user;
+    if (!route || !user || user.role !== 'donor' || !user.onboarded) {
+      return;
+    }
+    if (route === 'cabin') {
+      this.toCabin('');
+    } else if (route === 'impact') {
+      this.navigate('impact');
+    }
   }
 
   private navigate(path: string, parameter: string = ''): void {
@@ -94,6 +120,8 @@ struct Index {
   private async signOut(): Promise<void> {
     await this.session.signOut();
     if (!this.session.user) {
+      await CabinNotice.clear(this.context());
+      await publishSignedOut(this.context());
       void disableWallpaperSync(this.context()).catch(() => {});
       this.stack.clear();
       this.cabinVisible = true;
@@ -103,6 +131,8 @@ struct Index {
   private expire(): void {
     this.stack.clear();
     this.cabinVisible = true;
+    void CabinNotice.clear(this.context());
+    void publishSignedOut(this.context());
     void this.session.expire();
   }
 
@@ -158,7 +188,8 @@ struct Index {
           onSignOut: () => { void this.signOut(); }, onSessionExpired: () => this.expire() })
       } else if (this.session.user?.onboarded) {
         Navigation(this.stack) {
-          Cabin({ api: this.session.api, revision: this.revision, wallpaperOwner: this.wallpaperOwner(),
+          Cabin({ api: this.session.api, revision: this.revision, noticeDays: this.inactiveDays,
+            wallpaperOwner: this.wallpaperOwner(),
             roomVisible: this.cabinVisible && this.foreground, returnNote: this.cabinNote, returnAnimation: this.cabinAnimation, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
             onBackHandler: (handler: () => boolean) => { this.cabinBack = handler; },
             onSessionExpired: () => this.expire() })

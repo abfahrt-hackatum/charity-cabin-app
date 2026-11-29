@@ -1,6 +1,6 @@
 # Implementation plan — Cabin widget + inactivity/fast-forward notifications
 
-Status: **plan only. No code has been changed.** This plan implements the two integrations approved in principle:
+Status: **implemented 2026-11-29.** Observed verification is in [TEST_REPORT.md](TEST_REPORT.md). Post-implementation revision: the widget shipped as an **image-only** complete-cabin card at 2×2/4×4, not the text/balance card described in the original plan. This plan is retained as the implementation record.
 
 1. **Cabin home-screen widget** (Form Kit) — the primary OS surface.
 2. **Cabin notification** (Notification Kit) — delivered after inactivity and deterministically after a demo fast-forward, **once per fast-forward operation**.
