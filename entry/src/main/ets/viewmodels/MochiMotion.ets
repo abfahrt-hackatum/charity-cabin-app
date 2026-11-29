@@ -1,4 +1,4 @@
-import { curves, FrameCallback } from '@kit.ArkUI';
+import { curves } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { Box, RoomLayer } from '../models/Donor';
 import { BED_LAUNCH, FLOOR_HOME, FURNITURE_Z, MOCHI_BED_Z, Outline, Point, SpriteOutline,
@@ -11,7 +11,11 @@ const RISE_CURVE = curves.cubicBezierCurve(0.2, 0.6, 0.4, 1);
 const FALL_CURVE = curves.cubicBezierCurve(0.6, 0, 0.8, 0.4);
 const WIGGLE_CURVE = curves.cubicBezierCurve(0.42, 0, 0.58, 1);
 
-const DANCE_STOPS: number[] = [0.18, 0.34, 0.5, 0.67, 0.85, 1];
+const EASE_OUT = curves.cubicBezierCurve(0, 0, 0.58, 1);
+const DANCE_STOPS = [0, 0.18, 0.5, 0.85, 1];
+const DANCE_X = [1.18, 0.86, 1, 0.94, 1.18];
+const DANCE_Y = [0.82, 1.16, 1, 1.07, 0.82];
+const WIGGLE = [0, -7, 0, 7, 0];
 
 function blend(from: number, to: number, fraction: number): number {
   return from + (to - from) * fraction;
@@ -30,19 +34,6 @@ function randomDelay(min: number, max: number): number {
 
 function wait(ms: number): Promise<void> {
   return new Promise<void>((resolve: () => void) => { setTimeout(resolve, ms); });
-}
-
-class AfterLayout extends FrameCallback {
-  private readonly complete: () => void;
-
-  constructor(complete: () => void) {
-    super();
-    this.complete = complete;
-  }
-
-  onIdle(_remaining: number): void {
-    this.complete();
-  }
 }
 
 @ObservedV2
@@ -221,14 +212,28 @@ export class MochiMotion {
     return this.queue;
   }
 
-  private animate(duration: number, curve: Curve | curves.ICurve, event: () => void): Promise<void> {
+  private play(duration: number, generation: number, sample: (t: number) => void): Promise<void> {
     const context = this.context;
+    if (!context || !this.canMove(generation)) {
+      return Promise.resolve();
+    }
+    const animator = context.createAnimator({ duration, easing: 'linear', delay: 0, fill: 'forwards',
+      direction: 'normal', iterations: 1, begin: 0, end: 1 });
     return new Promise<void>((resolve: () => void) => {
-      if (context) {
-        context.animateTo({ duration: duration, curve: curve, onFinish: resolve }, event);
-      } else {
+      animator.onframe = (t: number) => {
+        if (this.canMove(generation)) {
+          sample(t);
+        } else {
+          animator.cancel();
+        }
+      };
+      animator.oncancel = resolve;
+      animator.onfinish = () => {
+        if (this.canMove(generation)) sample(1);
         resolve();
-      }
+      };
+      sample(0);
+      animator.play();
     });
   }
 
@@ -256,46 +261,26 @@ export class MochiMotion {
     } };
   }
 
-  private danceFrames(bounces: number, generation: number): KeyframeState[] {
-    const frames: KeyframeState[] = [];
-    const stops: number[] = [0, 0.18, 0.5, 0.85, 1];
-    const xs: number[] = [1.18, 0.86, 1, 0.94, 1.18];
-    const ys: number[] = [0.82, 1.16, 1, 1.07, 0.82];
-    const wiggle: number[] = [0, -7, 0, 7, 0];
-    let elapsed = 0;
-    for (let beat = 0; beat < bounces; beat++) {
-      for (const fraction of DANCE_STOPS) {
-        const end = Math.round((beat + fraction) * 300);
-        const duration = end - elapsed;
-        elapsed = end;
-        const step = fraction <= 0.18 ? 0 : (fraction <= 0.5 ? 1 : (fraction <= 0.85 ? 2 : 3));
-        const progress = (fraction - stops[step]) / (stops[step + 1] - stops[step]);
-        const sx = blend(xs[step], xs[step + 1], progress);
-        const sy = blend(ys[step], ys[step + 1], progress);
-        const motion = (beat % 2 + fraction) * 2;
-        const segment = Math.min(3, Math.floor(motion));
-        const angle = blend(wiggle[segment], wiggle[segment + 1], WIGGLE_CURVE.interpolate(motion - segment));
-        const lift = liftAt(fraction, 48);
-        frames.push({ duration: duration, curve: Curve.Linear, event: () => {
-          if (this.canMove(generation)) {
-            this.lift = lift;
-            this.wiggle = angle;
-            this.setBody(sx, sy);
-          }
-        } });
+  private settle(ms: number, generation: number): Promise<void> {
+    const x = this.bodyX;
+    const y = this.bodyY;
+    return this.play(ms, generation, (progress: number) => {
+      const t = EASE_OUT.interpolate(progress);
+      if (t <= 0.45) {
+        this.setBody(blend(x, 0.95, t / 0.45), blend(y, 1.05, t / 0.45));
+      } else if (t <= 0.75) {
+        this.setBody(blend(0.95, 1.02, (t - 0.45) / 0.3), blend(1.05, 0.98, (t - 0.45) / 0.3));
+      } else {
+        this.setBody(blend(1.02, 1, (t - 0.75) * 4), blend(0.98, 1, (t - 0.75) * 4));
       }
-    }
-    return frames;
+    });
   }
 
-  private settle(ms: number, generation: number): Promise<void> {
-    const first = Math.round(ms * 0.45);
-    const second = Math.round(ms * 0.75);
-    return this.keyframes([
-      this.bodyFrame(first, 0.95, 1.05, Curve.EaseOut, generation),
-      this.bodyFrame(second - first, 1.02, 0.98, Curve.EaseOut, generation),
-      this.bodyFrame(ms - second, 1, 1, Curve.EaseOut, generation)
-    ]);
+  private crouch(ms: number, x: number, y: number, generation: number): Promise<void> {
+    return this.play(ms, generation, (progress: number) => {
+      const t = EASE_OUT.interpolate(progress);
+      this.setBody(blend(1, x, t), blend(1, y, t));
+    });
   }
 
   private setBusy(busy: boolean): void {
@@ -352,8 +337,7 @@ export class MochiMotion {
     }
     this.hopFrom = from;
     this.setBusy(true);
-    await this.animate(Math.round(110 + 60 * size), Curve.EaseOut,
-      () => this.setBody(1.1 + 0.08 * size, 0.88 - 0.06 * size));
+    await this.crouch(Math.round(110 + 60 * size), 1.1 + 0.08 * size, 0.88 - 0.06 * size, generation);
     if (!this.canMove(generation)) {
       return;
     }
@@ -376,26 +360,17 @@ export class MochiMotion {
     this.shiftX = dx;
     this.shiftY = dy;
     this.setBody(0.86, 1.16);
-    const context = this.context;
-    if (context) {
-      await new Promise<void>((resolve: () => void) => context.postFrameCallback(new AfterLayout(resolve)));
-    }
-    if (!this.canMove(generation)) {
-      return;
-    }
-    const half = Math.round(ms / 2);
-    const stretch = Math.round(ms * 0.45);
-    await Promise.all([
-      this.animate(ms, FLIGHT_CURVE, () => { this.shiftX = 0; this.shiftY = 0; }),
-      this.keyframes([
-        { duration: half, curve: RISE_CURVE, event: () => { this.lift = -lift; } },
-        { duration: ms - half, curve: FALL_CURVE, event: () => { this.lift = 0; } }
-      ]),
-      this.keyframes([
-        this.bodyFrame(stretch, 1, 1, Curve.Linear, generation),
-        this.bodyFrame(ms - stretch, 0.94, 1.07, Curve.Linear, generation)
-      ])
-    ]);
+    await this.play(ms, generation, (t: number) => {
+      const remaining = 1 - FLIGHT_CURVE.interpolate(t);
+      this.shiftX = dx * remaining;
+      this.shiftY = dy * remaining;
+      this.lift = liftAt(t, lift);
+      if (t <= 0.45) {
+        this.setBody(blend(0.86, 1, t / 0.45), blend(1.16, 1, t / 0.45));
+      } else {
+        this.setBody(blend(1, 0.94, (t - 0.45) / 0.55), blend(1, 1.07, (t - 0.45) / 0.55));
+      }
+    });
     if (this.canMove(generation)) {
       this.flightZ = undefined;
       this.hopFrom = undefined;
@@ -409,6 +384,10 @@ export class MochiMotion {
 
   tapAt(x: number, y: number): boolean {
     const box = this.box();
+    if (onMochi(box, x - this.shiftX, y - this.shiftY - this.lift)) {
+      this.tap();
+      return true;
+    }
     const start = this.hopFrom;
     if (start) {
       const middle: Box = { x: (start.x + box.x) / 2, y: (start.y + box.y) / 2, w: box.w, h: box.h };
@@ -444,18 +423,25 @@ export class MochiMotion {
       return;
     }
     this.setBusy(true);
-    await this.animate(120, Curve.EaseOut, () => this.setBody(1.18, 0.82));
+    await this.crouch(120, 1.18, 0.82, generation);
     if (!this.canMove(generation)) {
       return;
     }
-    await this.keyframes(this.danceFrames(2, generation), 3);
+    await this.play(7 * 300, generation, (progress: number) => {
+      const beats = progress * 7;
+      const t = progress === 1 ? 1 : beats % 1;
+      const i = t <= 0.18 ? 0 : (t <= 0.5 ? 1 : (t <= 0.85 ? 2 : 3));
+      const phase = (t - DANCE_STOPS[i]) / (DANCE_STOPS[i + 1] - DANCE_STOPS[i]);
+      this.setBody(blend(DANCE_X[i], DANCE_X[i + 1], phase), blend(DANCE_Y[i], DANCE_Y[i + 1], phase));
+      this.lift = liftAt(t, 48);
+      const swing = 4 * WIGGLE_CURVE.interpolate((beats / 2) % 1);
+      const segment = Math.min(3, Math.floor(swing));
+      this.wiggle = blend(WIGGLE[segment], WIGGLE[segment + 1], swing - segment);
+    });
     if (!this.canMove(generation)) {
       return;
     }
-    await this.keyframes(this.danceFrames(1, generation));
-    if (!this.canMove(generation)) {
-      return;
-    }
+    this.wiggle = 0;
     await this.settle(320, generation);
     if (!this.canMove(generation)) {
       return;

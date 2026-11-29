@@ -466,7 +466,7 @@ export struct CabinScene {
       }, (layer: RoomLayer) => layer.id + layer.url + JSON.stringify(layer.box) + ':' + layer.z)
       if (this.interactive) {
         Stack({ alignContent: Alignment.TopStart }) {
-          Mochi({ motion: this.mochi })
+          Mochi({ motion: this.mochi, unit: this.stageWidth() / CABIN_WIDTH })
         }.width(xPercent(MOCHI_WIDTH)).height(yPercent(MOCHI_HEIGHT)).clip(false)
           .position({ x: xPercent(this.mochi.box().x), y: yPercent(this.mochi.box().y) })
           .zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
