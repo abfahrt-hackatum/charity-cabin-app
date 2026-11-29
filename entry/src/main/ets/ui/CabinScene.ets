@@ -285,76 +285,85 @@ export struct CabinScene {
     }
   }
 
-  build() {
-    Stack({ alignContent: Alignment.Center }) {
-      if (this.fullscreen && this.interactive) {
-        Column()
-          .width('100%').height('100%')
-          .backgroundColor(this.night ? '#211927' : Theme.cream)
-          .onClick(() => this.onSelect(''))
+  @Builder
+  roomArtwork() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Image($rawfile('room.webp'))
+        .width('100%').height('100%').objectFit(ImageFit.Fill)
+        .accessibilityText('Isometric cabin').accessibilityLevel('no')
+        .onComplete(() => this.onMediaLoad('room'))
+        .onError(() => this.onMediaError('room'))
+        .onClick(() => { if (this.interactive) this.onSelect(''); })
+      ForEach(cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
+        this.sprite(layer)
+        if (layer.vinyl) {
+          this.platter(layer.vinyl)
+        }
+      }, (layer: RoomLayer) => layer.id + layer.url)
+      if (this.interactive && this.night) {
+        CabinLight({ layers: this.layers })
       }
-      Stack({ alignContent: Alignment.TopStart }) {
-        Image($rawfile('room.webp'))
-          .width('100%').height('100%').objectFit(ImageFit.Fill)
-          .accessibilityText('Isometric cabin').accessibilityLevel('no')
-          .onComplete(() => this.onMediaLoad('room'))
-          .onError(() => this.onMediaError('room'))
-          .onClick(() => { if (this.interactive) this.onSelect(''); })
-        ForEach(cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
-          this.sprite(layer)
-          if (layer.vinyl) {
-            this.platter(layer.vinyl)
-          }
-        }, (layer: RoomLayer) => layer.id + layer.url)
-        if (this.interactive && this.night) {
-          CabinLight({ layers: this.layers })
-        }
-        if (this.interactive) {
-          this.lightSwitch()
-        }
-        if (this.showUpgradeBadges) {
-          ForEach(this.layers.filter((layer: RoomLayer) => layer.upgrade?.next?.ready &&
-            (layer.upgrade?.next?.cost ?? Infinity) <= this.spendable), (layer: RoomLayer) => {
-            Button('+', { type: ButtonType.Circle })
-              .size({ width: 33, height: 33 })
-              .fontSize(22).fontColor(Theme.sage)
-              .backgroundColor(Theme.paper).border({ width: 1, color: Theme.sage })
-              .position({ x: xPercent(layer.box.x + layer.box.w * 0.48),
-                y: yPercent(layer.box.y + layer.box.h * 0.40) })
-              .accessibilityText('Upgrade ' + layer.name)
-              .onClick(() => this.onSelect(layer.id))
-          }, (layer: RoomLayer) => layer.id)
-        }
+      if (this.interactive) {
+        this.lightSwitch()
       }
-      .width(this.fullscreen ? this.stageWidth() : '100%')
-      .height(this.fullscreen ? this.stageWidth() * HEIGHT / WIDTH : '100%')
-      .scale({ x: this.zoom, y: this.zoom })
-      .translate({ x: this.moveX, y: this.moveY })
-      .parallelGesture(GestureGroup(GestureMode.Parallel,
-        TapGesture({ count: 2 }).onAction(() => { if (this.interactive) this.toggleZoom(); }),
-        PinchGesture({ fingers: 2 })
-          .onActionStart(() => { this.startZoom = this.zoom; })
-          .onActionUpdate((event: GestureEvent) => {
-            if (this.interactive) {
-              this.zoom = Math.min(2.6, Math.max(1, this.startZoom * event.scale));
-              this.clampPan(this.moveX, this.moveY);
-            }
-          }),
-        PanGesture({ fingers: 1 })
-          .onActionStart(() => this.beginPan())
-          .onActionUpdate((event: GestureEvent) => this.updatePan(event))
-      ))
-      .onTouch((event: TouchEvent) => {
-        // A new touch sequence is a fresh interaction. A recognized pan marks
-        // the drag before the sprite click callback can run on release.
-        if (event.type === TouchType.Down) {
-          this.suppressNextClick = false;
-        }
-      })
+      if (this.showUpgradeBadges) {
+        ForEach(this.layers.filter((layer: RoomLayer) => layer.upgrade?.next?.ready &&
+          (layer.upgrade?.next?.cost ?? Infinity) <= this.spendable), (layer: RoomLayer) => {
+          Button('+', { type: ButtonType.Circle })
+            .size({ width: 33, height: 33 })
+            .fontSize(22).fontColor(Theme.sage)
+            .backgroundColor(Theme.paper).border({ width: 1, color: Theme.sage })
+            .position({ x: xPercent(layer.box.x + layer.box.w * 0.48),
+              y: yPercent(layer.box.y + layer.box.h * 0.40) })
+            .accessibilityText('Upgrade ' + layer.name)
+            .onClick(() => this.onSelect(layer.id))
+        }, (layer: RoomLayer) => layer.id)
+      }
     }
-    .width('100%').height(this.fullscreen ? '100%' : undefined)
-    .aspectRatio(this.fullscreen ? (this.viewportHeight > 0 ? this.viewportWidth / this.viewportHeight : 1) : WIDTH / HEIGHT)
-    .clip(true)
-    .onAreaChange((_previous: Area, current: Area) => this.onViewportChange(current))
+    .width(this.fullscreen ? this.stageWidth() : '100%')
+    .height(this.fullscreen ? this.stageWidth() * HEIGHT / WIDTH : '100%')
+    .scale({ x: this.zoom, y: this.zoom })
+    .translate({ x: this.moveX, y: this.moveY })
+    .parallelGesture(GestureGroup(GestureMode.Parallel,
+      TapGesture({ count: 2 }).onAction(() => { if (this.interactive) this.toggleZoom(); }),
+      PinchGesture({ fingers: 2 })
+        .onActionStart(() => { this.startZoom = this.zoom; })
+        .onActionUpdate((event: GestureEvent) => {
+          if (this.interactive) {
+            this.zoom = Math.min(2.6, Math.max(1, this.startZoom * event.scale));
+            this.clampPan(this.moveX, this.moveY);
+          }
+        }),
+      PanGesture({ fingers: 1 })
+        .onActionStart(() => this.beginPan())
+        .onActionUpdate((event: GestureEvent) => this.updatePan(event))
+    ))
+    .onTouch((event: TouchEvent) => {
+      // A new touch sequence is a fresh interaction. A recognized pan marks
+      // the drag before the sprite click callback can run on release.
+      if (event.type === TouchType.Down) {
+        this.suppressNextClick = false;
+      }
+    })
+  }
+
+  build() {
+    if (this.fullscreen) {
+      Stack({ alignContent: Alignment.Center }) {
+        if (this.interactive) {
+          Column()
+            .width('100%').height('100%')
+            .backgroundColor(this.night ? '#211927' : Theme.cream)
+            .onClick(() => this.onSelect(''))
+        }
+        this.roomArtwork()
+      }.width('100%').height('100%').clip(true)
+        .onAreaChange((_previous: Area, current: Area) => this.onViewportChange(current))
+    } else {
+      Stack({ alignContent: Alignment.Center }) {
+        this.roomArtwork()
+      }.width('100%').aspectRatio(WIDTH / HEIGHT).clip(true)
+        .onAreaChange((_previous: Area, current: Area) => this.onViewportChange(current))
+    }
   }
 }
