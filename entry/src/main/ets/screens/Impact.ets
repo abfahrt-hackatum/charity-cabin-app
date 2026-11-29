@@ -8,6 +8,10 @@ import { ImpactChart } from '../ui/ImpactChart';
 import { euros, percent, Theme } from '../ui/Theme';
 import { ActionState } from '../viewmodels/ActionState';
 
+function grouped(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
 @ComponentV2
 export struct Impact {
   @Require @Param api: ApiClient;
@@ -62,41 +66,65 @@ export struct Impact {
     .onClick(() => { this.filter = id; })
   }
 
+  private unitAmount(ngo: ImpactNgo): string {
+    const count = ngo.impact?.count ?? 0;
+    return ngo.unit && ngo.unit.one.startsWith('€') ? '€' + grouped(count) : grouped(count);
+  }
+
+  private unitWords(ngo: ImpactNgo): string {
+    const count = ngo.impact?.count ?? 0;
+    if (!ngo.unit) {
+      return '';
+    }
+    if (ngo.unit.one.startsWith('€')) {
+      return ' ' + ngo.unit.many.replace(/^€\s*/, '');
+    }
+    return ' ' + (count === 1 ? ngo.unit.one : ngo.unit.many);
+  }
+
   @Builder
-  organisation(ngo: ImpactNgo) {
+  organisation(ngo: ImpactNgo, past: boolean) {
     Column({ space: 8 }) {
       Row({ space: 10 }) {
         NgoMark({ label: ngo.shortName, url: this.api.media(ngo.logoUrl), color: ngo.color })
-        Column({ space: 4 }) {
-          Text(ngo.shortName).fontFamily(Theme.headingFont).fontSize(19).fontColor(Theme.cocoa)
-          Text(euros(ngo.cents) + ' given over ' + ngo.months + (ngo.months === 1 ? ' month' : ' months'))
+        Column({ space: 3 }) {
+          Text(ngo.shortName).fontFamily(Theme.headingFont).fontSize(18).fontColor(Theme.cocoa)
+          Text(euros(ngo.cents) + ' given' + (past ? ', paused' : ' so far'))
             .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       }.width('100%')
       if (ngo.unit && ngo.impact) {
         if (ngo.impact.count > 0) {
-          Text('≈ ' + ngo.impact.count + ' ' +
-            (ngo.impact.count === 1 ? ngo.unit.one : ngo.unit.many))
-            .fontFamily(Theme.boldFont).fontSize(16).fontColor(Theme.sage)
+          Row({ space: 2 }) {
+            Text() {
+              Span('≈ ').fontSize(18).fontColor(Theme.muted)
+              Span(this.unitAmount(ngo)).fontSize(24).fontColor(Theme.cocoa)
+              Span(this.unitWords(ngo)).fontSize(18).fontColor(Theme.cocoa)
+            }.fontFamily(Theme.headingFont).layoutWeight(1)
+            if (ngo.unit.source) {
+              Button({ type: ButtonType.Circle }) {
+                Image($rawfile('external.svg')).width(16).height(16)
+              }
+              .width(30).height(30).backgroundColor(Color.Transparent)
+              .accessibilityText('Source of this estimate')
+              .onClick(() => this.link(ngo.unit?.source ?? ''))
+            }
+          }.width('100%')
         } else {
           Text('Your first ' + ngo.unit.one + ' is on its way')
-            .fontFamily(Theme.boldFont).fontSize(15).fontColor(Theme.sage)
-          Progress({ value: ngo.impact.progress * 100, total: 100 })
-            .width('100%').color(ngo.color).backgroundColor(Theme.border)
-            .accessibilityText(Math.round(ngo.impact.progress * 100) + '% funded toward first ' + ngo.unit.one)
-          Text(Math.round(ngo.impact.progress * 100) + '% funded')
-            .fontFamily(Theme.bodyFont).fontSize(13).fontColor(Theme.muted)
+            .fontFamily(Theme.headingFont).fontSize(18).fontColor(Theme.cocoa)
+          if (!past) {
+            Progress({ value: ngo.impact.progress * 100, total: 100 })
+              .width('100%').height(12).color(ngo.color).backgroundColor(Theme.sand)
+              .accessibilityText(Math.round(ngo.impact.progress * 100) + '% funded toward first ' + ngo.unit.one)
+          }
         }
-        if (ngo.unit.source) {
-          Button('Estimate source').height(44).fontFamily(Theme.boldFont).fontColor(Theme.clay)
-            .backgroundColor(Color.Transparent).onClick(() => this.link(ngo.unit?.source ?? ''))
-        }
+      } else if (ngo.months > 0) {
+        Text(ngo.months + (ngo.months === 1 ? ' month' : ' months') + ' of steady, plannable income')
+          .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
       }
-      if (ngo.website) {
-        Button('Visit ' + ngo.shortName).height(44).fontFamily(Theme.boldFont).fontColor(Theme.clay)
-          .backgroundColor(Color.Transparent).onClick(() => this.link(ngo.website))
-      }
-    }.width('100%').padding(13).alignItems(HorizontalAlign.Start)
+    }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+      .opacity(past ? 0.8 : 1)
       .borderRadius(16).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
   }
 
@@ -153,6 +181,15 @@ export struct Impact {
   }
 
   @Builder
+  splitBar(split: GivingSplit[]) {
+    Row({ space: 2 }) {
+      ForEach(split, (entry: GivingSplit) => {
+        Row().layoutWeight(entry.cents).height(16).backgroundColor(entry.color)
+      }, (entry: GivingSplit) => 'split-bar-' + entry.id)
+    }.width('100%').height(16).borderRadius(8).clip(true)
+  }
+
+  @Builder
   body(data: ImpactData) {
     Column({ space: 10 }) {
       Text('Supporter for ' + data.monthsGiving + (data.monthsGiving === 1 ? ' month' : ' months'))
@@ -168,34 +205,52 @@ export struct Impact {
     }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       .borderRadius(19).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
 
-    ActionButton({ label: 'Share your cabin', testId: 'impact-postcard', onAction: () => this.onPostcard() })
-    SectionTitle({ title: 'Your monthly gift' })
-    Column({ space: 9 }) {
+    SectionTitle({ title: 'Your monthly donation' })
+    Column({ space: 10 }) {
       Row({ space: 8 }) {
-        Text(euros(data.monthlyAmount * 100) + ' a month')
-          .fontFamily(Theme.headingFont).fontSize(21).fontColor(Theme.cocoa).layoutWeight(1)
+        Row() {
+          Text(euros(data.monthlyAmount * 100))
+            .fontFamily(Theme.headingFont).fontSize(24).fontColor(Theme.cocoa)
+          Text(' / month').fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted)
+        }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
         if (data.nextGiftInDays !== null) {
-          Text('Next in ' + data.nextGiftInDays + (data.nextGiftInDays === 1 ? ' day' : ' days'))
-            .fontFamily(Theme.boldFont).fontSize(13).fontColor(Theme.muted)
+          Row({ space: 4 }) {
+            Image($rawfile('calendar.svg')).width(16).height(16)
+            Text('next in ' + data.nextGiftInDays + (data.nextGiftInDays === 1 ? ' day' : ' days'))
+              .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
+          }.alignItems(VerticalAlign.Center)
         }
       }.width('100%')
+      this.splitBar(data.split)
       ForEach(data.split, (entry: GivingSplit) => {
-        Row({ space: 9 }) {
-          Circle({ width: 9, height: 9 }).fill(entry.color)
-          Text(entry.shortName).fontFamily(Theme.boldFont).fontSize(15).fontColor(Theme.cocoa).layoutWeight(1)
-          Text(euros(entry.cents) + '  ' + percent(data.monthlyAmount ? entry.cents / data.monthlyAmount : 0))
+        Row({ space: 8 }) {
+          Circle({ width: 12, height: 12 }).fill(entry.color)
+          Text(entry.shortName).fontFamily(Theme.boldFont).fontSize(14).fontColor(Theme.cocoa).layoutWeight(1)
+          Text(euros(entry.cents)).fontFamily(Theme.boldFont).fontSize(14).fontColor(Theme.cocoa)
+          Text(percent(data.monthlyAmount ? entry.cents / data.monthlyAmount : 0))
+            .width(46).textAlign(TextAlign.End)
             .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
         }.width('100%')
-      }, (entry: GivingSplit) => entry.id)
-      ActionButton({ label: 'Change amount or split', secondary: true, onAction: () => this.onSettings() })
-    }.width('100%').padding(15).alignItems(HorizontalAlign.Start)
+      }, (entry: GivingSplit) => 'split-' + entry.id)
+      Button('Change amount or split ›')
+        .height(40).padding({ left: 0, right: 0 })
+        .fontFamily(Theme.boldFont).fontSize(14).fontColor(Theme.clay)
+        .backgroundColor(Color.Transparent)
+        .alignSelf(ItemAlign.Start)
+        .onClick(() => this.onSettings())
+    }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
       .borderRadius(19).border({ width: 1, color: Theme.border }).backgroundColor(Theme.paper)
 
-    SectionTitle({ title: 'What your gift does' })
-    ForEach(data.current, (ngo: ImpactNgo) => { this.organisation(ngo) }, (ngo: ImpactNgo) => ngo.id)
+    SectionTitle({ title: 'What your donation does' })
+    ForEach(data.current, (ngo: ImpactNgo) => { this.organisation(ngo, false) }, (ngo: ImpactNgo) => ngo.id)
+    if (data.current.length) {
+      Text('≈ values are estimates based on figures each organisation publishes.')
+        .fontFamily(Theme.bodyFont).fontSize(12).fontColor(Theme.muted)
+        .padding({ left: 4, right: 4 })
+    }
     if (data.past.length) {
       SectionTitle({ title: 'Previously supported' })
-      ForEach(data.past, (ngo: ImpactNgo) => { this.organisation(ngo) }, (ngo: ImpactNgo) => ngo.id)
+      ForEach(data.past, (ngo: ImpactNgo) => { this.organisation(ngo, true) }, (ngo: ImpactNgo) => ngo.id)
     }
 
     this.news(data)
@@ -203,7 +258,8 @@ export struct Impact {
 
   build() {
     Column() {
-      PageHeader({ label: 'Your impact', onBack: () => this.onBack() })
+      PageHeader({ label: 'Your impact', onBack: () => this.onBack(),
+        actionLabel: 'Share your impact', onAction: () => this.onPostcard() })
       Scroll() {
         Column({ space: 14 }) {
           Feedback({ busy: this.state.busy, error: this.state.error })

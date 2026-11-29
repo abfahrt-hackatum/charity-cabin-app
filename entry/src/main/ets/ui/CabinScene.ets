@@ -1,4 +1,5 @@
 import { accessibility } from '@kit.AccessibilityKit';
+import { image } from '@kit.ImageKit';
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
@@ -8,6 +9,9 @@ import { Mochi, MochiSleepGlyph } from './Mochi';
 import { ApiClient } from '../services/ApiClient';
 import { Theme } from './Theme';
 import { CabinLight } from './CabinLight';
+import { Glimmer } from './Controls';
+
+const HIT_MASK: number = 96;
 
 export const CABIN_WIDTH: number = 1798;
 export const CABIN_HEIGHT: number = 1876;
@@ -74,8 +78,12 @@ export struct CabinScene {
   @Local private previousScale: number = 1;
   @Local private burstOpacity: number = 0;
   @Local private burstTravel: number = 0;
+  @Local private haloOpacity: number = 0;
+  @Local private outlineAlpha: number = 1;
   private playedAnimation?: CabinAnimation;
   private loadedSprites: Set<string> = new Set<string>();
+  private hitMasks: Map<string, Uint8Array> = new Map<string, Uint8Array>();
+  private maskGeneration: number = 0;
   private animationTimer: number = -1;
   private roomPreferences?: preferences.Preferences;
   private suppressNextClick: boolean = false;
@@ -94,7 +102,13 @@ export struct CabinScene {
   aboutToAppear(): void {
     this.zoom = this.initialZoom;
     this.mochi.attach(this.getUIContext());
+    if (this.interactive) {
+      void this.loadHitMasks();
+    }
     if (!this.interactive) {
+      setTimeout(() => {
+        this.outlineAlpha = 0.45;
+      }, 200);
       return;
     }
     try {
@@ -124,10 +138,12 @@ export struct CabinScene {
     if (this.interactive) {
       this.mochi.setLayers(this.api, this.layers);
       this.mochi.setConditions(this.roomVisible, this.reduceMotion, this.night, this.bedArriving);
+      void this.loadHitMasks();
     }
   }
 
   aboutToDisappear(): void {
+    this.maskGeneration++;
     this.finishAnimation();
     this.mochi.setConditions(false, this.reduceMotion, this.night, false);
     if (this.motionListenerRegistered) {
@@ -141,9 +157,15 @@ export struct CabinScene {
   }
 
   private async toggleLights(): Promise<void> {
-    this.night = !this.night;
+    const next = !this.night;
+    this.getUIContext().animateTo({
+      duration: this.reduceMotion ? 0 : 700,
+      curve: Curve.EaseInOut
+    }, () => {
+      this.night = next;
+    });
     try {
-      this.roomPreferences?.putSync('night', this.night);
+      this.roomPreferences?.putSync('night', next);
       await this.roomPreferences?.flush();
     } catch (_) {
       // Leave the visible state usable even if the device cannot persist it.
@@ -152,19 +174,24 @@ export struct CabinScene {
 
   @Builder
   lightSwitch() {
-    Button({ type: ButtonType.Normal }) {
-      Column() {
-        Column()
-          .width(6).height(7).borderRadius(2)
-          .backgroundColor(this.night ? '#FFCF80' : '#FFFFF3')
-      }.width(13).height(19).borderRadius(3).backgroundColor(this.night ? '#493B4A' : '#AB7648')
-        .border({ width: 1, color: '#734D39' })
-        .justifyContent(this.night ? FlexAlign.End : FlexAlign.Start)
-        .alignItems(HorizontalAlign.Center).padding(2)
+    if (this.night) {
+      Circle().width(xPercent(6)).height(yPercent(6)).fill('#F2B544')
+        .shadow({ radius: 6, color: '#B3F2B544' })
+        .position({ x: xPercent(146), y: yPercent(1004) })
+        .zIndex(99995).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
     }
-    .id(this.night ? 'cabin-lights-off' : 'cabin-lights-on')
-    .width(44).height(44).position({ x: '1%', y: '48%' }).zIndex(99995)
+    Button({ type: ButtonType.Normal }) {
+      if (this.night) {
+        Image($rawfile('light-switch-off.svg')).width('45.2%').height('62.5%')
+      } else {
+        Image($rawfile('light-switch-on.svg')).width('45.2%').height('62.5%')
+      }
+    }
+    .width(xPercent(84)).height(yPercent(112)).padding(0)
     .backgroundColor(Color.Transparent)
+    .position({ x: xPercent(103), y: yPercent(942) })
+    .zIndex(99995)
+    .id(this.night ? 'cabin-lights-off' : 'cabin-lights-on')
     .accessibilityText(this.night ? 'Turn cabin lights on' : 'Turn cabin lights off')
     .onClick(() => { void this.toggleLights(); })
   }
@@ -232,6 +259,7 @@ export struct CabinScene {
     this.previousScale = 1;
     this.burstOpacity = 0;
     this.burstTravel = 0;
+    this.haloOpacity = 0;
     // Give the new sprite a frame to mount, with a bounded wait for network artwork.
     this.scheduleFocus(animation, layer, this.loadedSprites.has(layer.id + layer.url) ? 45 : 550);
   }
@@ -288,37 +316,66 @@ export struct CabinScene {
     }
     if (animation.kind === 'upgrade') {
       context.keyframeAnimateTo({ onFinish: finish }, [
-        { duration: 180, event: () => { this.previousScale = 1.06; } },
-        { duration: 135, event: () => { this.previousScale = 0.96; this.burstOpacity = 0.3; } },
-        { duration: 220, event: () => {
-          this.previousScale = 1.19;
-          this.previousOpacity = 0;
+        { duration: 150, event: () => { this.previousScale = 1.05; this.haloOpacity = 0.15; } },
+        { duration: 150, event: () => { this.previousScale = 0.96; this.haloOpacity = 0.35; } },
+        { duration: 150, event: () => { this.previousScale = 1.04; this.haloOpacity = 0.55; } },
+        { duration: 150, event: () => {
+          this.previousScale = 1.1;
           this.itemOpacity = 1;
-          this.itemScaleX = 1.12;
-          this.itemScaleY = 0.96;
+          this.itemScaleX = 0.82;
+          this.itemScaleY = 0.82;
           this.burstOpacity = 1;
-          this.burstTravel = 0.28;
+          this.burstTravel = 0;
+          this.haloOpacity = 0.8;
         } },
-        { duration: 170, event: () => { this.itemScaleX = 0.98; this.itemScaleY = 1.03; this.burstTravel = 0.65; } },
-        { duration: 520, event: () => {
+        { duration: 150, event: () => {
+          this.previousScale = 1.18;
+          this.previousOpacity = 0;
+          this.itemScaleX = 1.1;
+          this.itemScaleY = 0.94;
+          this.burstTravel = 0.2;
+        } },
+        { duration: 248, event: () => { this.itemScaleX = 0.95; this.itemScaleY = 1.07; this.burstTravel = 0.45; } },
+        { duration: 190, event: () => { this.itemScaleX = 1.03; this.itemScaleY = 0.98; this.burstTravel = 0.65; } },
+        { duration: 167, event: () => { this.itemScaleX = 0.99; this.itemScaleY = 1.01; this.burstTravel = 0.85; } },
+        { duration: 195, event: () => {
           this.itemScaleX = 1;
           this.itemScaleY = 1;
           this.burstTravel = 1;
           this.burstOpacity = 0;
-        } }
+          this.haloOpacity = 1;
+        } },
+        { duration: 550, event: () => { this.haloOpacity = 0; } },
+        { duration: 550, event: () => { this.haloOpacity = 1; } },
+        { duration: 550, event: () => { this.haloOpacity = 0; } }
       ]);
       return;
     }
     context.keyframeAnimateTo({ onFinish: finish }, [
-      { duration: 280, curve: Curve.EaseIn, event: () => { this.itemOpacity = 1; this.lift = 0; } },
-      { duration: 95, event: () => { this.itemScaleX = 1.1; this.itemScaleY = 0.88; this.burstOpacity = 1; } },
-      { duration: 150, event: () => { this.itemScaleX = 0.96; this.itemScaleY = 1.06; this.burstTravel = 0.38; } },
-      { duration: 510, event: () => {
+      { duration: 297, event: () => {
+        this.itemOpacity = 1;
+        this.lift = 0;
+        this.itemScaleX = 0.96;
+        this.itemScaleY = 1.05;
+      } },
+      { duration: 111, event: () => {
+        this.itemScaleX = 1.08;
+        this.itemScaleY = 0.88;
+        this.burstOpacity = 1;
+        this.burstTravel = 0;
+      } },
+      { duration: 136, event: () => { this.itemScaleX = 0.96; this.itemScaleY = 1.05; this.burstTravel = 0.35; } },
+      { duration: 136, event: () => { this.itemScaleX = 1.02; this.itemScaleY = 0.98; this.burstTravel = 0.7; } },
+      { duration: 170, event: () => {
         this.itemScaleX = 1;
         this.itemScaleY = 1;
         this.burstTravel = 1;
         this.burstOpacity = 0;
-      } }
+        this.haloOpacity = 1;
+      } },
+      { duration: 550, event: () => { this.haloOpacity = 0; } },
+      { duration: 550, event: () => { this.haloOpacity = 1; } },
+      { duration: 550, event: () => { this.haloOpacity = 0; } }
     ]);
   }
 
@@ -329,26 +386,41 @@ export struct CabinScene {
     this.bedArriving = false;
   }
 
+  private badgeCenterX(box: Box): number {
+    return box.x + box.w / 2;
+  }
+
+  private badgeCenterY(box: Box): number {
+    const x = box.x + box.w / 2;
+    const y = box.y + box.h / 2;
+    const mochi = this.mochi.box();
+    const covered = x >= mochi.x && x <= mochi.x + mochi.w && y >= mochi.y && y <= mochi.y + mochi.h;
+    const below = box.y + box.h - (mochi.y + mochi.h);
+    return covered && below > 0 ? mochi.y + mochi.h + below / 2 : y;
+  }
+
   private sparkAngle(index: number): number {
-    return (this.activeAnimation?.kind === 'place' ? -165 + index * 21 : index * 45) * Math.PI / 180;
+    return (this.activeAnimation?.kind === 'place' ? -165 + index * 21 : index * 36) * Math.PI / 180;
   }
 
   @Builder
   animationBurst(layer: RoomLayer) {
     Stack({ alignContent: Alignment.Center }) {
       if (this.activeAnimation?.kind === 'upgrade') {
-        Circle().width(56).height(56).fill(Color.Transparent).stroke(Theme.gold).strokeWidth(2)
-          .scale({ x: 0.2 + this.burstTravel, y: 0.2 + this.burstTravel })
-        Text('Level ' + this.activeAnimation?.level).fontFamily(Theme.headingFont).fontSize(13)
-          .fontColor(Color.White).backgroundColor(Theme.sage).borderRadius(12)
-          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+        Circle().width(56).height(56).fill(Color.Transparent).stroke(Theme.gold).strokeWidth(3)
+          .scale({ x: 0.15 + this.burstTravel * 1.1, y: 0.15 + this.burstTravel * 1.1 })
+        Text('Level ' + this.activeAnimation?.level).fontFamily(Theme.headingFont).fontSize(15)
+          .fontColor(Color.White).backgroundColor(Theme.sage).borderRadius(14)
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
           .translate({ y: -14 - this.burstTravel * 27 })
       }
       ForEach(SPARKS, (index: number) => {
-        Text('✦').fontSize(9 + (index % 3) * 3).fontColor(index % 3 === 0 ? '#FFF4C3' : Theme.gold)
+        Stack() {
+          Glimmer({ pixels: 11 + (index % 5) * 2 })
+        }.width(20).height(20)
           .translate({
-            x: Math.cos(this.sparkAngle(index)) * (14 + this.burstTravel * (32 + index % 3 * 8)),
-            y: Math.sin(this.sparkAngle(index)) * (14 + this.burstTravel * (32 + index % 3 * 8))
+            x: Math.cos(this.sparkAngle(index)) * (18 + this.burstTravel * (38 + index % 3 * 10)),
+            y: Math.sin(this.sparkAngle(index)) * (18 + this.burstTravel * (38 + index % 3 * 10))
           })
       }, (index: number) => String(index))
     }.width(60).height(60)
@@ -365,7 +437,7 @@ export struct CabinScene {
       .width(xPercent(layer.box.w)).height(yPercent(layer.box.h))
       .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) }).zIndex(2 * layer.z)
       .scale({ x: this.previousScale, y: this.previousScale, centerY: '100%' })
-      .shadow({ radius: this.burstOpacity * 16, color: '#DDF2B544' })
+      .shadow({ radius: this.burstOpacity * 8 + this.haloOpacity * 18, color: '#DDF2B544' })
       .opacity(this.previousOpacity).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
   }
 
@@ -397,22 +469,78 @@ export struct CabinScene {
       })
       .translate({ y: this.activeAnimation?.id === layer.id
         ? this.lift * layer.box.h * this.stageWidth() / CABIN_WIDTH : 0 })
-      .shadow({ radius: this.activeAnimation?.id === layer.id ? this.burstOpacity * 18 :
-        (this.selected === layer.id ? 12 : 0), color: '#CCF2B544', offsetY: 1 })
+      .shadow({ radius: this.activeAnimation?.id === layer.id ?
+        (this.burstOpacity * 10 + this.haloOpacity * 26) : (this.selected === layer.id ? 12 : 0),
+        color: '#CCF2B544', offsetY: 1 })
       .opacity(this.activeAnimation?.id === layer.id ? this.itemOpacity : 1)
       .onComplete(() => this.mediaLoaded(layer))
       .onError(() => this.onMediaError(layer.id))
   }
 
-  private routeTap(event: ClickEvent, id: string, x: number = 0, y: number = 0): void {
+  private async loadHitMasks(): Promise<void> {
+    const generation = ++this.maskGeneration;
+    for (const layer of this.layers) {
+      if (this.hitMasks.has(layer.url)) {
+        continue;
+      }
+      try {
+        const buffer = await this.api.mediaBytes(layer.url);
+        if (generation !== this.maskGeneration) {
+          return;
+        }
+        const source = image.createImageSource(buffer);
+        const pixelMap = await source.createPixelMap({ desiredSize: { width: HIT_MASK, height: HIT_MASK } });
+        const data = new ArrayBuffer(HIT_MASK * HIT_MASK * 4);
+        await pixelMap.readPixelsToBuffer(data);
+        const rgba = new Uint8Array(data);
+        const alpha = new Uint8Array(HIT_MASK * HIT_MASK);
+        for (let index = 0; index < alpha.length; index++) {
+          alpha[index] = rgba[index * 4 + 3];
+        }
+        this.hitMasks.set(layer.url, alpha);
+        pixelMap.release();
+        source.release();
+      } catch (_) {
+        // Leave the layer without a mask; taps fall through until a later load succeeds.
+      }
+    }
+  }
+
+  private hitAt(x: number, y: number): RoomLayer | undefined {
+    const ordered = this.layers.slice().sort((a: RoomLayer, b: RoomLayer) => b.z - a.z);
+    for (const layer of ordered) {
+      const box = layer.box;
+      if (x < box.x || x >= box.x + box.w || y < box.y || y >= box.y + box.h) {
+        continue;
+      }
+      const alpha = this.hitMasks.get(layer.url);
+      if (!alpha) {
+        continue;
+      }
+      const px = Math.min(HIT_MASK - 1, Math.max(0, Math.floor((x - box.x) / box.w * HIT_MASK)));
+      const py = Math.min(HIT_MASK - 1, Math.max(0, Math.floor((y - box.y) / box.h * HIT_MASK)));
+      if (alpha[py * HIT_MASK + px] > 8) {
+        return layer;
+      }
+    }
+    return undefined;
+  }
+
+  private routeTap(event: ClickEvent, x: number = 0, y: number = 0): void {
     if (!this.interactive || this.suppressNextClick) {
       return;
     }
     const scale = this.stageWidth() / CABIN_WIDTH;
-    if (scale > 0 && this.mochi.tapAt(x + event.x / scale, y + event.y / scale)) {
+    if (scale <= 0) {
       return;
     }
-    this.onSelect(id);
+    const roomX = x + event.x / scale;
+    const roomY = y + event.y / scale;
+    if (this.mochi.tapAt(roomX, roomY)) {
+      return;
+    }
+    const hit = this.hitAt(roomX, roomY);
+    this.onSelect(hit ? hit.id : '');
   }
 
   @Builder
@@ -430,7 +558,7 @@ export struct CabinScene {
       .parallelGesture(PanGesture({ fingers: 1 })
         .onActionStart(() => this.beginPan())
         .onActionUpdate((event: GestureEvent) => this.updatePan(event)))
-      .onClick((event: ClickEvent) => this.routeTap(event, layer.id, layer.box.x, layer.box.y))
+      .onClick((event: ClickEvent) => this.routeTap(event, layer.box.x, layer.box.y))
     } else {
       Stack({ alignContent: Alignment.TopStart }) {
         this.spriteImage(layer)
@@ -442,8 +570,22 @@ export struct CabinScene {
       .accessibilityText(layer.name)
       .accessibilityLevel(this.interactive ? 'yes' : 'no')
       .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
-      .onClick((event: ClickEvent) => this.routeTap(event, layer.id, layer.box.x, layer.box.y))
+      .onClick((event: ClickEvent) => this.routeTap(event, layer.box.x, layer.box.y))
     }
+  }
+
+  @Builder
+  previewOutline(box: Box) {
+    Column()
+      .width(xPercent(box.w))
+      .height(yPercent(box.h))
+      .position({ x: xPercent(box.x), y: yPercent(box.y) })
+      .border({ width: 2.6, color: Theme.clay, style: BorderStyle.Solid })
+      .borderRadius(3)
+      .zIndex(100000)
+      .opacity(this.outlineAlpha)
+      .animation({ duration: 1500, curve: Curve.EaseInOut, iterations: -1, playMode: PlayMode.Alternate })
+      .hitTestBehavior(HitTestMode.None)
   }
 
   @Builder
@@ -454,7 +596,7 @@ export struct CabinScene {
         .zIndex(-100000).accessibilityText('Isometric cabin').accessibilityLevel('no')
         .onComplete(() => this.onMediaLoad('room'))
         .onError(() => this.onMediaError('room'))
-        .onClick((event: ClickEvent) => this.routeTap(event, ''))
+        .onClick((event: ClickEvent) => this.routeTap(event))
       ForEach(this.interactive ? this.layers : cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
         if (this.activeAnimation?.id === layer.id && this.activeAnimation.previous) {
           this.previousArtwork(this.activeAnimation.previous)
@@ -464,15 +606,18 @@ export struct CabinScene {
           this.platter(layer.vinyl, layer.z)
         }
       }, (layer: RoomLayer) => layer.id + layer.url + JSON.stringify(layer.box) + ':' + layer.z)
+      if (!this.interactive && this.preview) {
+        this.previewOutline(this.preview.box)
+      }
       if (this.interactive) {
         Stack({ alignContent: Alignment.TopStart }) {
           Mochi({ motion: this.mochi, unit: this.stageWidth() / CABIN_WIDTH })
         }.width(xPercent(MOCHI_WIDTH)).height(yPercent(MOCHI_HEIGHT)).clip(false)
           .position({ x: xPercent(this.mochi.box().x), y: yPercent(this.mochi.box().y) })
           .zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
-        if (this.night) {
-          CabinLight({ layers: this.layers }).zIndex(99990).hitTestBehavior(HitTestMode.None)
-        }
+        CabinLight({ api: this.api, layers: this.layers, active: this.night, reduced: this.reduceMotion })
+          .zIndex(99990).hitTestBehavior(HitTestMode.None)
+          .opacity(this.night ? 1 : 0)
         if (this.roomVisible && this.mochi.asleep && !this.mochi.busy) {
           ForEach([0, 1, 2], (index: number) => {
             MochiSleepGlyph({ index: index, unit: this.stageWidth() / CABIN_WIDTH, still: this.mochi.reduced })
@@ -490,14 +635,18 @@ export struct CabinScene {
       if (this.showUpgradeBadges) {
         ForEach(this.layers.filter((layer: RoomLayer) => layer.upgrade?.next?.ready &&
           (layer.upgrade?.next?.cost ?? Infinity) <= this.spendable), (layer: RoomLayer) => {
-          Button('+', { type: ButtonType.Circle })
-            .size({ width: 33, height: 33 })
-            .fontSize(22).fontColor(Theme.sage)
-            .backgroundColor(Theme.paper).border({ width: 1, color: Theme.sage })
-            .position({ x: xPercent(layer.box.x + layer.box.w * 0.48),
-              y: yPercent(layer.box.y + layer.box.h * 0.40) })
-            .accessibilityText('Upgrade ' + layer.name)
-            .onClick(() => this.onSelect(layer.id))
+          Button({ type: ButtonType.Circle }) {
+            Image($rawfile('upgrade-badge.svg')).width(44).height(44)
+          }
+          .width(52).height(52).padding(0)
+          .backgroundColor(Color.Transparent)
+          .position({ x: xPercent(this.badgeCenterX(layer.box)),
+            y: yPercent(this.badgeCenterY(layer.box)) })
+          .translate({ x: -26, y: -26 })
+          .scale({ x: 1 / this.zoom, y: 1 / this.zoom })
+          .zIndex(99996)
+          .accessibilityText('Upgrade ' + layer.name + ' to level ' + (layer.upgrade?.next?.level ?? 0))
+          .onClick(() => this.onSelect(layer.id))
         }, (layer: RoomLayer) => layer.id)
       }
     }
@@ -534,7 +683,7 @@ export struct CabinScene {
         if (this.interactive) {
           Column()
             .width('100%').height('100%')
-            .backgroundColor(this.night ? '#211927' : Theme.cream)
+            .backgroundColor(this.night ? '#2B2740' : Theme.cream)
             .onClick(() => this.onSelect(''))
         }
         this.roomArtwork()

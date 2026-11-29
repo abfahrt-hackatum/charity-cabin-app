@@ -1,5 +1,5 @@
 import { Allocation, GivingNgo, PaymentOptions } from '../models/Donor';
-import { ActionButton, Feedback, Field, SectionTitle } from './Controls';
+import { ActionButton, Feedback, Field, Glimmer, SectionTitle } from './Controls';
 import { percent, Theme } from './Theme';
 
 const PRESETS: number[] = [10, 20, 50, 150];
@@ -162,7 +162,7 @@ export struct OnboardingAmount {
       }.layoutWeight(1).width('100%').align(Alignment.Top)
       Column({ space: 8 }) {
         Row({ space: 10 }) {
-          Text('✦').fontSize(28).fontColor('#9E600B').accessibilityLevel('no')
+          Glimmer({ pixels: 28 })
           Column({ space: 4 }) {
             Text('Welcome gift: ' + Math.max(this.monthly(), MIN_WELCOME_GLIMMERS) + ' Glimmers')
               .fontFamily(Theme.boldFont).fontColor(Theme.cocoa).fontSize(15)

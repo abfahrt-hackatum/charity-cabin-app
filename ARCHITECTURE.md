@@ -15,7 +15,7 @@ flowchart LR
   domain --> r2[(Existing R2 media)]
   native -->|ArkUI snapshot + Image Kit| postcard[PNG postcard]
   postcard -->|DocumentViewPicker| files[User-selected system file]
-  native -->|Pasteboard| clipboard[Other native apps]
+  postcard -->|HarmonyOS Share Kit| share[System share sheet]
   api -->|Optional hosted checkout| stripe[Stripe Checkout]
 ```
 
@@ -25,7 +25,7 @@ The native and web clients are independent applications over one backend and exi
 
 | Repository | Responsibility | Branch | Tested revision |
 | --- | --- | --- | --- |
-| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `146da552e5bd881ea6963196fc62e53aa8ec1e09` contains the tested native sources; audit docs may advance `HEAD` |
+| `charity-cabin-app` | ArkTS/ArkUI client, tests, Docker environment, HAP instructions, evidence and challenge docs | `feat/oniro-native` | `6b9b7ed9527eeac7be38dadbb91121716261f782` contains the tested native sources; audit docs may advance `HEAD` |
 | [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin) | Existing SvelteKit web app, shared business services, REST API, D1/R2, API tests and OpenAPI | `feat/rest-api` | `a5edf993fb4162ce865c1b5cf10e2c6dff6be326` |
 
 The repositories are separate Git histories, with no submodule. Reproduction uses two ordinary checkouts. Every backend change stays on `feat/rest-api`. The remote branch contains the deployed base. The tested reward count commit and the native branch are local. Public visibility is pending. [Developer setup](DEV_SETUP.md)
@@ -91,7 +91,7 @@ The lightweight MVVM-style application is under `entry/src/main/ets`:
 | Platform integrations | `platform/` | Secure session, system browser, photo selection/upload, postcard snapshot/file export. |
 | Reusable UI | `ui/` | Charity Cabin color, type, controls, charts and room scene. |
 
-ArkUI owns all screens. No WebView or second database is used. The app's server origin can be changed from the connection screen; `10.0.2.2:5173` is only the emulator's default route. The donor and NGO screens use the same signed-in session with role-specific destinations.
+ArkUI owns all screens. No WebView or second database is used. The app's server origin defaults to the published preview API at `https://feat-rest-api-charity-cabin.cloudflare-016.workers.dev` and can be changed from the connection screen; `10.0.2.2:5173` reaches the local emulator bridge. The donor and NGO screens use the same signed-in session with role-specific destinations.
 
 The donor cabin uses a parallel parent gesture group for pinch and double-tap zoom, with a pan gesture on the room canvas for empty areas and on each furnishing while zoomed. A recognized pan suppresses the release click; a stationary tap still selects the item. This preserves access to item details while supporting drags that begin on furniture.
 
@@ -117,8 +117,8 @@ The donor cabin uses a parallel parent gesture group for pinch and double-tap zo
 1. `/share` returns a limited donor DTO, totals and image paths; no public share URL is created.
 2. Native ArkUI renders the preview and `componentSnapshot` captures that view.
 3. Image Kit encodes PNG bytes.
-4. `DocumentViewPicker` lets the user select where to save. No broad storage permission or automatic upload is used.
-5. A separate action copies an aggregate-only text summary to Pasteboard for an explicit user-initiated paste elsewhere.
+4. **Share postcard** prepares a file URI from the app's private cache and opens the HarmonyOS system share panel. The app tries the system Want chooser when Huawei Share Kit is unavailable.
+5. **Save postcard** asks the donor to choose a destination through `DocumentViewPicker` and writes the PNG there.
 
 ## Containerized development architecture
 
@@ -150,18 +150,18 @@ The Vite process uses the backend's isolated native-demo mode, local Wrangler D1
 - `@kit.AccessibilityKit`: query and state-change listener for system animation reduction; Mochi uses a still tap acknowledgment when the preference is enabled. The query is available since API 23 and is guarded for the app's API 20 minimum. [Official API reference](https://developer.huawei.com/consumer/en/doc/harmonyos-references/js-apis-accessibility/).
 - `@kit.ImageKit`: PNG encoding.
 - `@kit.CoreFileKit` picker and file I/O: `DocumentViewPicker` user-selected PNG destination and Studio image selection.
-- `@kit.Pasteboard`: explicit impact summary copy.
+- HarmonyOS System Share loads when the system advertises the capability. The app attempts the system Want chooser on other builds. [System Share documentation](https://developer.huawei.com/consumer/en/doc/harmonyos-references/share-system-share/)
 - `@kit.AbilityKit` system browser link: hosted checkout handoff when configured.
 - OpenHarmony UI test tools and HDC: Hypium tests, installation, launch, logs, screenshots, hierarchy and touch/text input.
 
-The verified platform capability is the postcard save and pasteboard handoff, not a simulation. No device-specific hardware sensor is required. On the exact HAP, cancelling DocumentViewPicker returned to the postcard preview with both save and copy actions available.
+The physical Huawei phone opened the OS share sheet for the postcard. The Oniro emulator wrote the PNG through the OS file picker. The emulator lacks a compatible share chooser, so sharing there shows recovery guidance and keeps **Save postcard** available.
 
 ## Security, privacy and constraints
 
 - Use synthetic local accounts and a local-only demo database. No production endpoint or real donation is used during verification.
 - Store signing keys, test credentials and API bearer values outside Git. Native docs use public-safe sample accounts only.
 - Set `usingProxy: false`, require HTTPS for remote servers, validate configured origins and media paths, disable HTTP caching, cap request times and disable implicit redirect following.
-- Keep uploaded and rendered content separate from session secrets. The postcard includes aggregate impact data and is only written/copied on explicit user action.
+- Keep uploaded and rendered content separate from session secrets. The postcard includes the donor name, cabin artwork, giving total and supported organisations. The app renders an export after an explicit share or save action. Sharing stages a PNG in private cache and grants access through the OS handoff.
 - No payment card data, AI inference, analytics or crash-reporting service is added by the native app.
 - The offline HAP signing profile shipped with the SDK had an old validity date but passed local signature verification and emulator installation. This is local development evidence only; public submission/distribution needs an acceptable signing identity and policy check.
 
@@ -172,7 +172,7 @@ The verified platform capability is the postcard save and pasteboard handoff, no
 | Extend the existing SvelteKit worker with `/api/v1` | Preserve existing database, credentials, business rules, web behavior and operational model. | API serializers and native auth need careful tests alongside the existing web app. |
 | Add hashed bearer sessions beside current web cookies | Native clients cannot safely use browser-only web sessions. This keeps web auth intact. | Token lifecycle and secret storage add native and server responsibilities. |
 | Use Oniro App Builder and container-only SDK | Matches the challenge's open-source path and isolates host dependencies. | First-time image/toolchain transfer requires disk, RAM and network; HAP uses its development signing profile. |
-| Select Unification and native postcard export | Builds on product continuity while using a user-visible system surface that works on the tested emulator. | This is not physical-device validation, and the system save path is not a public network share. |
+| Select Unification and native postcard export | Extends the shared cabin with an image that the donor can hand off through system UI. | Share targets depend on the installed system services. The tested Oniro emulator supports saving. |
 | Keep demo checkout simulated | Avoid money movement and Stripe secrets during emulator testing. | Hosted checkout return and live subscription updates remain unverified. |
 
 ## Known limitations

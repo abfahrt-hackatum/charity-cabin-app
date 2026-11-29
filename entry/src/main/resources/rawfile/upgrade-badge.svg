@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" fill="none">
+  <defs>
+    <linearGradient id="cream" x1="0" y1="4" x2="0" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#F5DFC2"/>
+    </linearGradient>
+    <linearGradient id="sage" x1="0" y1="10" x2="0" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8DC2A7"/>
+      <stop offset="1" stop-color="#5C9178"/>
+    </linearGradient>
+  </defs>
+  <circle cx="22" cy="23" r="17" fill="#C9A27C"/>
+  <circle cx="22" cy="20" r="17" fill="url(#cream)" stroke="#C9A27C" stroke-width="2.2"/>
+  <circle cx="22" cy="20" r="13.2" fill="none" stroke="#F1D8B8" stroke-width="1.2" opacity="0.9"/>
+  <ellipse cx="14.5" cy="10.8" rx="5" ry="2.1" transform="rotate(-35 14.5 10.8)" fill="#FFFFFF" opacity="0.95"/>
+  <path d="M18.2 10H25.8V16.2H32V23.8H25.8V30H18.2V23.8H12V16.2H18.2Z" fill="url(#sage)" stroke="#44725C" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M20.7 13.6H23.3V18.7H28.4V21.3H23.3V26.4H20.7V21.3H15.6V18.7H20.7Z" fill="#B7DECA"/>
+  <ellipse cx="19.6" cy="12.6" rx="0.8" ry="2" fill="#FFFFFF" opacity="0.9"/>
+  <path d="M5 9.6Q5.528 11.472 7.4 12Q5.528 12.528 5 14.4Q4.472 12.528 2.6 12Q4.472 11.472 5 9.6Z" fill="#F2B544" stroke="#D48A1C" stroke-width="0.7"/>
+  <path d="M39 28.1Q39.418 29.582 40.9 30Q39.418 30.418 39 31.9Q38.582 30.418 37.1 30Q38.582 29.582 39 28.1Z" fill="#FCD987" stroke="#D48A1C" stroke-width="0.6"/>
+</svg>

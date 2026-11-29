@@ -39,7 +39,7 @@ scripts/dev backend-proxy 5173
 scripts/dev doctor
 ```
 
-The emulator uses QEMU's user-mode network. `10.0.2.2:5173` is the guest's alias for a container-loopback listener, which forwards to the dedicated Docker bridge host address. The host listener only accepts the Oniro container's source address and forwards to the Vite process on host loopback. The `5173` argument is the host backend port. The guest port stays `5173` if the host backend uses a different port. Restart `backend-proxy` after a container recreation or a change to the backend port. Use `http://10.0.2.2:5173` in the emulator. Use an HTTPS API origin for a real device outside this local demo setup.
+The emulator uses QEMU's user-mode network. `10.0.2.2:5173` is the guest's alias for a container-loopback listener, which forwards to the dedicated Docker bridge host address. The host listener only accepts the Oniro container's source address and forwards to the Vite process on host loopback. The `5173` argument is the host backend port. The guest port stays `5173` if the host backend uses a different port. Restart `backend-proxy` after a container recreation or a change to the backend port. Use `http://10.0.2.2:5173` in the emulator's **Server connection** to reach this local backend. The app otherwise defaults to the published preview API at `https://feat-rest-api-charity-cabin.cloudflare-016.workers.dev`.
 
 ## Build, launch and test
 
@@ -103,4 +103,5 @@ Use the HarmonyOS CLI signing tool inside Docker with the developer's signing ma
 - `scripts/dev doctor` reports tool versions, emulator health, the QEMU arguments, and open KVM descriptors. `scripts/dev emulator status` checks the headless instance separately. If you need to change accelerators, stop the guest first, bring the container down, and start it with the same `CHARITY_ACCEL` setting for `up` and `emulator start`.
 - `scripts/dev hdc shell power-shell wakeup` can wake the display. If `launch` reports a locked display after boot, wait for the launcher to settle and retry.
 - If the guest cannot reach the backend, check its base URL, validate host health, and rerun `scripts/dev backend-proxy`. Keep both backend and container running. A host-loopback backend can remain off the LAN throughout.
+- The Oniro image has no usable system CA store (`/system/etc/certs` is absent), so an HTTPS origin fails from the emulator. Use the local `http://10.0.2.2:5173` bridge there; the published preview origin is the default for the handset.
 - `scripts/dev clean` removes this project's incremental build output inside its workspace. `scripts/dev emulator stop` preserves the guest data. `scripts/dev down` stops the bridge and container while retaining project volumes. When intentionally discarding the project, use `docker compose down --volumes` after `scripts/dev down` to remove this Compose project's SDK, caches, signing files, and emulator data. Other Docker projects are independent.

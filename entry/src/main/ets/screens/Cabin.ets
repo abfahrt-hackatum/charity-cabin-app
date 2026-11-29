@@ -5,10 +5,15 @@ import { CollectResult, EmptyBody, RoomData, RoomLayer, UpgradeResult } from '..
 import { refreshCabinWallpaper } from '../platform/CabinWallpaper';
 import { ApiClient } from '../services/ApiClient';
 import { CabinAnimation, CabinScene } from '../ui/CabinScene';
-import { ActionButton, GlimmerBalance } from '../ui/Controls';
+import { ActionButton, CabinToast, Glimmer, GlimmerBalance } from '../ui/Controls';
 import { NgoMark } from '../ui/GivingControls';
 import { Theme } from '../ui/Theme';
 import { ActionState } from '../viewmodels/ActionState';
+
+const FLIGHT_MS: number = 850;
+const FLIGHT_STAGGER: number = 70;
+const FLY_MAX: number = 8;
+const FLY_SPARKS: number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 @ComponentV2
 export struct Cabin {
@@ -19,25 +24,36 @@ export struct Cabin {
   @Param returnNote: string = '';
   @Param returnAnimation: CabinAnimation | undefined = undefined;
   @Event onNavigate: (route: string, parameter: string) => void = (_: string, __: string) => {};
+  @Event onBackHandler: (handler: () => boolean) => void = (_: () => boolean) => {};
   @Event onSessionExpired: () => void = () => {};
   @Local private state: ActionState = new ActionState();
   @Local private data: RoomData | undefined = undefined;
   @Local private selected: RoomLayer | undefined = undefined;
   @Local private sceneAnimation?: CabinAnimation;
-  @Local private flyingCount: number = 0;
-  @Local private flyProgress: number = 0;
+  @Local private flyCount: number = 0;
+  @Local private flyElapsed: number = 0;
+  @Local private flyActive: boolean = false;
   private viewWidth: number = 0;
   private viewHeight: number = 0;
   private noticeTimer: number = -1;
   private flightTimer: number = -1;
 
   aboutToAppear(): void {
+    this.onBackHandler(() => this.closePanel());
     void this.load();
+  }
+
+  private closePanel(): boolean {
+    if (!this.selected) {
+      return false;
+    }
+    this.select('');
+    return true;
   }
 
   aboutToDisappear(): void {
     clearTimeout(this.noticeTimer);
-    clearTimeout(this.flightTimer);
+    clearInterval(this.flightTimer);
   }
 
   private showNotice(message: string): void {
@@ -91,14 +107,62 @@ export struct Cabin {
     } catch (_) {
       // Older devices still support the regular animation.
     }
-    clearTimeout(this.flightTimer);
-    this.flyProgress = 0;
-    this.flyingCount = Math.min(count, 6);
-    this.flightTimer = setTimeout(() => {
-      this.getUIContext().animateTo({
-        duration: 730, curve: Curve.EaseInOut, onFinish: () => { this.flyingCount = 0; }
-      }, () => { this.flyProgress = 1; });
-    }, 35);
+    clearInterval(this.flightTimer);
+    this.flyCount = Math.min(count, FLY_MAX);
+    this.flyElapsed = 0;
+    this.flyActive = true;
+    const started = Date.now();
+    this.flightTimer = setInterval(() => {
+      const elapsed = Date.now() - started;
+      this.flyElapsed = elapsed;
+      if (elapsed >= FLIGHT_MS + (this.flyCount - 1) * FLIGHT_STAGGER + 60) {
+        this.flyActive = false;
+        clearInterval(this.flightTimer);
+        this.flightTimer = -1;
+      }
+    }, 16);
+  }
+
+  private flyProgress(index: number): number {
+    const value = (this.flyElapsed - index * FLIGHT_STAGGER) / FLIGHT_MS;
+    return Math.max(0, Math.min(1, value));
+  }
+
+  private flyEase(value: number): number {
+    return Math.pow(Math.max(0, Math.min(1, value)), 1.8);
+  }
+
+  private flyX(index: number): number {
+    const progress = this.flyProgress(index);
+    const start = 96 + (index % 5 - 2) * 14;
+    const target = Math.max(120, this.viewWidth - 73);
+    const travel = progress <= 0.15 ? 0 : (progress - 0.15) / 0.85;
+    return start + (target - start) * this.flyEase(travel);
+  }
+
+  private flyY(index: number): number {
+    const progress = this.flyProgress(index);
+    const start = this.viewHeight - 49;
+    if (progress <= 0.15) {
+      return start - 36 * (progress / 0.15);
+    }
+    const target = 31;
+    return start - 36 + (target - (start - 36)) * this.flyEase((progress - 0.15) / 0.85);
+  }
+
+  private flyScale(index: number): number {
+    const progress = this.flyProgress(index);
+    return progress <= 0.15
+      ? 0.4 + 0.8 * (progress / 0.15)
+      : 1.2 - 0.6 * ((progress - 0.15) / 0.85);
+  }
+
+  private flyOpacity(index: number): number {
+    const progress = this.flyProgress(index);
+    if (progress < 0.15) {
+      return progress / 0.15;
+    }
+    return progress > 0.85 ? Math.max(0, (1 - progress) / 0.15) : 1;
   }
 
   private async collect(): Promise<void> {
@@ -176,7 +240,8 @@ export struct Cabin {
       Row({ space: 8 }) {
         Image($rawfile('gift.svg')).width(20).height(20)
         Text('Collect').fontFamily(Theme.boldFont).fontSize(16).fontColor(Color.White)
-        Text('✦ ' + count).fontFamily(Theme.boldFont).fontSize(16).fontColor(Color.White)
+        Glimmer({ pixels: 20 })
+        Text(String(count)).fontFamily(Theme.boldFont).fontSize(16).fontColor(Color.White)
       }
     }
     .id('collect-glimmers')
@@ -197,10 +262,13 @@ export struct Cabin {
           .fontFamily(Theme.boldFont).fontColor(Theme.muted).fontSize(13)
       }
       Row({ space: 12 }) {
-        Text(item.name).fontFamily(Theme.headingFont).fontColor(Theme.cocoa).fontSize(25).layoutWeight(1)
+        Text(item.name).fontFamily(Theme.headingFont).fontColor(Theme.cocoa).fontSize(24).layoutWeight(1)
         if (item.upgrade?.next) {
-          Text('✦ ' + item.upgrade.next.cost).fontFamily(Theme.headingFont).fontSize(22)
-            .fontColor(Theme.gold).accessibilityText(item.upgrade.next.cost + ' Glimmers')
+          Row({ space: 6 }) {
+            Glimmer({ pixels: 24 })
+            Text(String(item.upgrade.next.cost)).fontFamily(Theme.headingFont).fontSize(24)
+              .fontColor(Theme.cocoa)
+          }.accessibilityText(item.upgrade.next.cost + ' Glimmers')
         }
       }.width('100%')
       if (item.exclusive) {
@@ -216,7 +284,7 @@ export struct Cabin {
       }
       if (item.upgrade?.next) {
         Text('Upgrade to level ' + item.upgrade.next.level + ' for a new look.')
-          .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(15)
+          .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(16)
         if (!item.upgrade.next.ready) {
           Column({ space: 7 }) {
             Text('Ready in ' + item.upgrade.next.daysLeft + (item.upgrade.next.daysLeft === 1 ? ' day' : ' days'))
@@ -233,7 +301,7 @@ export struct Cabin {
         }
       } else if (item.id !== 'record-player') {
         Text((item.upgrade?.maxLevel ?? 1) > 1 ? 'Fully upgraded' : 'This item has no upgrades.')
-          .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(15)
+          .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(16)
       }
       if (this.state.error) {
         Text(this.state.error).fontFamily(Theme.boldFont).fontColor(Theme.clay).fontSize(14)
@@ -241,9 +309,11 @@ export struct Cabin {
       Button('Not now', { type: ButtonType.Capsule }).height(44).fontFamily(Theme.boldFont)
         .fontColor(Theme.clay).backgroundColor(Color.Transparent).alignSelf(ItemAlign.Center)
         .onClick(() => this.select(''))
-    }.width('100%').constraintSize({ maxWidth: 440 }).padding({ top: 19, right: 20, bottom: 8, left: 20 })
+    }.width('100%').constraintSize({ maxWidth: 440 }).padding({ top: 24, right: 20, bottom: 24, left: 20 })
       .backgroundColor(Theme.paper).borderRadius({ topLeft: 28, topRight: 28 })
-      .shadow({ radius: 16, offsetY: -3, color: '#294A2F22' }).alignItems(HorizontalAlign.Start)
+      .shadow({ radius: 16, offsetY: -3, color: '#409A4A2E' }).alignItems(HorizontalAlign.Start)
+      .transition(TransitionEffect.move(TransitionEdge.BOTTOM)
+        .animation({ duration: 280, curve: Curve.EaseOut }))
       .id('cabin-item-popover')
   }
 
@@ -271,16 +341,13 @@ export struct Cabin {
     }.position({ right: 14, bottom: 19 }).hitTestBehavior(HitTestMode.Transparent)
 
     Column({ space: 12 }) {
-      if (this.state.notice || this.state.error) {
-        Text(this.state.error || this.state.notice)
-          .fontFamily(Theme.boldFont).fontSize(14).fontColor(this.state.error ? Theme.clay : Theme.cocoa)
-          .padding({ left: 15, right: 15, top: 10, bottom: 10 }).backgroundColor(Theme.paper).borderRadius(16)
-          .shadow({ radius: 8, offsetY: 2, color: '#244A2F22' })
+      if ((this.state.notice && !this.selected) || this.state.error) {
+        CabinToast({ message: this.state.error || this.state.notice, error: !!this.state.error })
       }
       if (this.data && this.data.wallet.claimable > 0) {
         this.collectButton(this.data.wallet.claimable)
       }
-    }.constraintSize({ maxWidth: 238 }).alignItems(HorizontalAlign.Start)
+    }.constraintSize({ maxWidth: 262 }).alignItems(HorizontalAlign.Start)
       .position({ left: 16, bottom: 22 }).hitTestBehavior(HitTestMode.Transparent)
   }
 
@@ -292,7 +359,9 @@ export struct Cabin {
           selected: this.selected?.id ?? '', sceneAnimation: this.sceneAnimation, onSelect: (id: string) => this.select(id) })
           .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).id('cabin-scene')
         if (this.selected) {
-          this.itemPanel(this.selected)
+          ForEach([this.selected], (item: RoomLayer) => {
+            this.itemPanel(item)
+          }, (item: RoomLayer) => item.id)
         } else {
           this.floatingActions()
         }
@@ -308,16 +377,19 @@ export struct Cabin {
           .constraintSize({ maxWidth: 300 }).padding(20)
       }
       this.header()
-      ForEach([0, 1, 2, 3, 4, 5].slice(0, this.flyingCount), (spark: number) => {
-        Text('✦').fontSize(16 + (spark % 3) * 3).fontColor(Theme.gold)
-          .position({ left: 89 + spark * 9, bottom: 39 + (spark % 2) * 9 })
-          .translate({
-            x: Math.max(0, this.viewWidth - 174 - spark * 9) * this.flyProgress +
-              Math.sin(this.flyProgress * Math.PI) * (spark - 2.5) * 17,
-            y: -Math.max(0, this.viewHeight - 80) * this.flyProgress
-          })
-          .opacity(1 - this.flyProgress).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
-      }, (spark: number) => String(spark))
+      if (this.flyActive) {
+        ForEach(FLY_SPARKS.slice(0, this.flyCount), (spark: number) => {
+          Stack() {
+            Glimmer({ pixels: 22 })
+          }
+          .width(22).height(22)
+          .position({ x: this.flyX(spark) - 11, y: this.flyY(spark) - 11 })
+          .scale({ x: this.flyScale(spark), y: this.flyScale(spark) })
+          .rotate({ angle: 180 * this.flyProgress(spark) })
+          .opacity(this.flyOpacity(spark))
+          .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
+        }, (spark: number) => 'fly-' + spark)
+      }
     }.width('100%').height('100%').backgroundColor(Theme.cream)
       .onAreaChange((_old: Area, area: Area) => {
         this.viewWidth = Number(area.width);

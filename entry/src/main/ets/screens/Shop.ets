@@ -2,7 +2,7 @@ import { http } from '@kit.NetworkKit';
 import { EmptyBody, Loyalty, Offer, OfferData, PurchaseResult, Reward, RoomLayer, ShopData } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
 import { CabinScene } from '../ui/CabinScene';
-import { ActionButton, Feedback, GlimmerBalance, PageHeader, SectionTitle } from '../ui/Controls';
+import { ActionButton, Feedback, Glimmer, PageHeader, SectionTitle } from '../ui/Controls';
 import { NgoMark } from '../ui/GivingControls';
 import { glimmerCount, MarketPager } from '../ui/shop/MarketControls';
 import { Theme } from '../ui/Theme';
@@ -25,9 +25,20 @@ export struct Shop {
   @Local private state: ActionState = new ActionState();
   @Local private data: ShopData | undefined = undefined;
   @Local private offerIndex: number = 0;
+  @Local private carouselWidth: number = 0;
+  private offersSwiper: SwiperController = new SwiperController();
 
   aboutToAppear(): void {
     void this.load();
+  }
+
+  private goToOffer(index: number): void {
+    const count = this.data?.offers.length ?? 0;
+    if (index < 0 || index >= count) {
+      return;
+    }
+    this.offerIndex = index;
+    this.offersSwiper.changeIndex(index, true);
   }
 
   private async load(): Promise<void> {
@@ -35,29 +46,6 @@ export struct Shop {
       this.data = await this.api.get<ShopData>('/shop');
       this.offerIndex = Math.min(this.offerIndex, Math.max(0, this.data.offers.length - 1));
     }, this.onSessionExpired);
-  }
-
-  @Builder
-  offerCard(item: Offer, balance: number) {
-    Column({ space: 11 }) {
-      Stack({ alignContent: Alignment.TopStart }) {
-        Column() {
-          ItemArtwork({ api: this.api, label: item.name, spriteUrl: item.art.url, thumbUrl: item.thumbUrl })
-        }.width('100%').height(210).justifyContent(FlexAlign.Center)
-        if (item.loyalty) {
-          Text(item.loyalty.ngoName + ' exclusive')
-            .fontFamily(Theme.boldFont).fontSize(12).fontColor(Theme.sage)
-            .padding({ left: 10, right: 10, top: 5, bottom: 5 }).borderRadius(20)
-            .backgroundColor(Theme.paper).margin({ left: 10, top: 10 })
-        }
-      }.width('100%').borderRadius(17).clip(true).backgroundColor('#F8E6D1')
-      SectionTitle({ title: item.name, description: item.description })
-      Text('✦  ' + glimmerCount(item.price) + (item.price > balance ? '  ·  Need ' + (item.price - balance) + ' more' : ''))
-        .fontFamily(Theme.boldFont).fontSize(15).fontColor(item.price > balance ? Theme.muted : Theme.sage)
-      ActionButton({ label: 'Preview in my cabin', secondary: item.price > balance, testId: 'preview-' + item.id,
-        onAction: () => this.openOffer(item.id) })
-    }.width('100%').padding(13).borderRadius(22).backgroundColor(Theme.paper)
-      .border({ width: 1, color: Theme.border }).alignItems(HorizontalAlign.Start).id('offer-' + item.id)
   }
 
   @Builder
@@ -92,7 +80,8 @@ export struct Shop {
 
   build() {
     Column() {
-      PageHeader({ label: 'Shop', onBack: this.onBack })
+      PageHeader({ label: 'Shop', onBack: this.onBack,
+        balance: this.data?.wallet.spendable ?? -1 })
       Scroll() {
         Column({ space: 13 }) {
           Feedback({ busy: this.state.busy, error: this.state.error })
@@ -100,27 +89,34 @@ export struct Shop {
             ActionButton({ label: 'Retry shop', secondary: true, onAction: () => { void this.load(); } })
           }
           if (this.data) {
-            Row({ space: 10 }) {
-              SectionTitle({ title: 'Today’s picks', description: 'Find something for Mochi’s cabin.' }).layoutWeight(1)
-              GlimmerBalance({ balance: this.data.wallet.spendable })
-            }.width('100%')
+            Text('Today’s picks for Mochi’s cabin. When you buy one, a new item takes its place.')
+              .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(16)
             if (this.data.wallet.claimable > 0) {
-              Text('Includes ' + glimmerCount(this.data.wallet.claimable) + ' that are collected only if needed.')
-                .fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(14)
+              Text('Includes ' + this.data.wallet.claimable + ' new glimmers, collected when you buy.')
+                .fontFamily(Theme.boldFont).fontColor(Theme.muted).fontSize(14)
             }
             if (this.data.offers.length === 0) {
               SectionTitle({ title: 'Your cabin is complete!',
                 description: 'Keep giving to unlock more NGO exclusives.' })
             } else {
-              Swiper() {
-                ForEach(this.data.offers, (item: Offer) => {
-                  this.offerCard(item, this.data?.wallet.spendable ?? 0)
+              Swiper(this.offersSwiper) {
+                ForEach(this.data.offers, (item: Offer, index: number) => {
+                  ShopSlide({ item: item, api: this.api, balance: this.data?.wallet.spendable ?? 0,
+                    distance: Math.min(1, Math.abs(index - this.offerIndex)),
+                    onOpen: (id: string) => this.openOffer(id) })
                 }, (item: Offer) => item.id)
               }
-              .width('100%').index(this.offerIndex).indicator(false).loop(false)
+              .width('100%').indicator(false).loop(false)
+              .nextMargin(this.carouselWidth * 0.16).prevMargin(this.carouselWidth * 0.16)
+              .onAreaChange((oldValue, newValue) => {
+                const width = Number.parseFloat(newValue.width.toString());
+                if (width > 0) {
+                  this.carouselWidth = width;
+                }
+              })
               .onChange((index: number) => { this.offerIndex = index; }).id('shop-offers')
               MarketPager({ label: 'offer', current: this.offerIndex, count: this.data.offers.length,
-                onChange: (index: number) => { this.offerIndex = index; } })
+                onChange: (index: number) => { this.goToOffer(index); } })
             }
             if (this.data.rewards.length > 0) {
               SectionTitle({ title: 'Supporter rewards', description: 'Keep giving monthly to unlock exclusive items.' })
@@ -132,6 +128,50 @@ export struct Shop {
           .padding({ top: 6, left: 18, right: 18, bottom: 26 })
       }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
     }.width('100%').height('100%').backgroundColor(Theme.cream).id('shop-page')
+  }
+}
+
+@ComponentV2
+struct ShopSlide {
+  @Require @Param item: Offer;
+  @Require @Param api: ApiClient;
+  @Param balance: number = 0;
+  @Param distance: number = 0;
+  @Event onOpen: (id: string) => void = (_: string) => {};
+
+  build() {
+    Column({ space: 11 }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Column() {
+          ItemArtwork({ api: this.api, label: this.item.name, spriteUrl: this.item.art.url,
+            thumbUrl: this.item.thumbUrl })
+        }.width('100%').height(210).justifyContent(FlexAlign.Center)
+        if (this.item.loyalty) {
+          Text(this.item.loyalty.ngoName + ' exclusive')
+            .fontFamily(Theme.boldFont).fontSize(12).fontColor(Theme.sage)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 }).borderRadius(20)
+            .backgroundColor(Theme.paper).margin({ left: 10, top: 10 })
+        }
+      }.width('100%').borderRadius(17).clip(true).backgroundColor('#F8E6D1')
+      Text(this.item.name).fontFamily(Theme.headingFont).fontSize(20).fontColor(Theme.cocoa)
+        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      Text(this.item.description).fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
+        .lineHeight(20).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ minHeight: 40 })
+      Row({ space: 6 }) {
+        Glimmer({ pixels: 18, muted: this.item.price > this.balance })
+        Text(glimmerCount(this.item.price) +
+          (this.item.price > this.balance ? '  ·  Need ' + (this.item.price - this.balance) + ' more' : ''))
+          .fontFamily(Theme.boldFont).fontSize(15).layoutWeight(1)
+          .fontColor(this.item.price > this.balance ? Theme.muted : Theme.sage)
+      }.width('100%')
+      ActionButton({ label: 'Preview in my cabin', secondary: this.item.price > this.balance,
+        testId: 'preview-' + this.item.id, onAction: () => this.onOpen(this.item.id) })
+    }.width('100%').padding(13).borderRadius(22).backgroundColor(Theme.paper)
+      .border({ width: 1, color: Theme.border }).alignItems(HorizontalAlign.Start).id('offer-' + this.item.id)
+      .scale({ x: 1 - Math.min(1, this.distance) * 0.14, y: 1 - Math.min(1, this.distance) * 0.14 })
+      .opacity(1 - Math.min(1, this.distance) * 0.45)
+      .animation({ duration: 200, curve: Curve.EaseOut })
   }
 }
 
@@ -238,12 +278,16 @@ export struct OfferPreview {
         Scroll() {
           Column({ space: 10 }) {
             Row({ space: 10 }) {
-              Text(this.data.item.name).fontFamily(Theme.headingFont).fontSize(25)
+              Text(this.data.item.name).fontFamily(Theme.headingFont).fontSize(24)
                 .fontColor(Theme.cocoa).layoutWeight(1)
-              Text('✦ ' + this.data.item.price).fontColor(Theme.gold).fontFamily(Theme.headingFont).fontSize(22)
-                .accessibilityText(glimmerCount(this.data.item.price))
+              Row({ space: 6 }) {
+                Glimmer({ pixels: 24, muted: this.data.wallet.spendable < this.data.item.price })
+                Text(String(this.data.item.price)).fontFamily(Theme.headingFont).fontSize(24)
+                  .fontColor(this.data.wallet.spendable < this.data.item.price ? Theme.muted : Theme.cocoa)
+                  .accessibilityText(glimmerCount(this.data.item.price))
+              }
             }.width('100%')
-            Text(this.data.item.description).fontColor(Theme.muted).fontFamily(Theme.bodyFont).fontSize(15)
+            Text(this.data.item.description).fontColor(Theme.muted).fontFamily(Theme.bodyFont).fontSize(16)
             if (this.data.item.loyalty) {
               this.loyalty(this.data.item.loyalty)
             }
@@ -254,11 +298,14 @@ export struct OfferPreview {
             Button('Not now', { type: ButtonType.Capsule }).height(44).fontFamily(Theme.boldFont)
               .fontColor(Theme.clay).backgroundColor(Color.Transparent).alignSelf(ItemAlign.Center)
               .id('cancel-purchase').onClick(() => this.onBack())
-          }.width('100%').padding({ top: 19, left: 20, right: 20, bottom: 8 })
+          }.width('100%').padding({ top: 24, left: 20, right: 20, bottom: 24 })
             .alignItems(HorizontalAlign.Start)
         }.width('100%').constraintSize({ maxWidth: 440, maxHeight: '62%' }).scrollBar(BarState.Off)
           .align(Alignment.Top).backgroundColor(Theme.paper).borderRadius({ topLeft: 28, topRight: 28 })
-          .shadow({ radius: 16, offsetY: -3, color: '#294A2F22' }).id('offer-preview-popover')
+          .shadow({ radius: 16, offsetY: -3, color: '#409A4A2E' })
+          .transition(TransitionEffect.move(TransitionEdge.BOTTOM)
+            .animation({ duration: 280, curve: Curve.EaseOut }))
+          .id('offer-preview-popover')
       } else {
         Column({ space: 14 }) {
           Feedback({ busy: this.state.busy, error: this.state.error })

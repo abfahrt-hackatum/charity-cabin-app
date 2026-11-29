@@ -27,9 +27,10 @@ struct Index {
   @Local private cabinNote: string = '';
   @Local private cabinAnimation?: CabinAnimation;
   private onboardingBack: () => boolean = () => false;
+  private cabinBack: () => boolean = () => false;
 
   onBackPress(): boolean {
-    return this.onboardingBack();
+    return this.onboardingBack() || (this.stack.size() === 0 && this.cabinBack());
   }
 
   private appState: ApplicationStateChangeCallback = {
@@ -159,6 +160,7 @@ struct Index {
         Navigation(this.stack) {
           Cabin({ api: this.session.api, revision: this.revision, wallpaperOwner: this.wallpaperOwner(),
             roomVisible: this.cabinVisible && this.foreground, returnNote: this.cabinNote, returnAnimation: this.cabinAnimation, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
+            onBackHandler: (handler: () => boolean) => { this.cabinBack = handler; },
             onSessionExpired: () => this.expire() })
         }.hideTitleBar(true).mode(NavigationMode.Stack).navDestination(this.destination)
           .width('100%').height('100%').backgroundColor(Theme.cream)

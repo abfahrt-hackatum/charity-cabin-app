@@ -2,7 +2,7 @@
 
 Charity Cabin turns recurring gifts into a small, growing cabin. Donors can see how their monthly support is split between causes, collect Glimmers and add NGO-linked furnishings. The native app prioritizes the donor's cabin and its connected Shop and Impact journeys; the existing NGO Studio remains available as an optional route.
 
-The native app brings the existing SvelteKit product to an OpenHarmony phone. The lead hackaTUM 2026 Huawei Challenge theme is **Unification**: the same account and cabin work across web and native, and an Impact postcard can leave the app through the operating system's Files and pasteboard surfaces.
+The native app brings the existing SvelteKit product to an OpenHarmony phone. The lead hackaTUM 2026 Huawei Challenge theme is **Unification**: the same account and cabin work across web and native, and an Impact postcard can leave the app through the HarmonyOS share sheet or the system file picker.
 
 ## Screenshots
 
@@ -30,19 +30,19 @@ These are captures from the running web app and Oniro emulator, using synthetic 
 | --- | --- |
 | ![Impact news with two unread posts](evidence/native/impact-news-unread.jpg) | ![Impact filtered to DKMS](evidence/native/impact-news-dkms.jpg) |
 
-| NGO studio | System-saved postcard in Files | Pasteboard summary in Notepad |
-| --- | --- | --- |
-| ![NGO Studio dashboard](evidence/native/ngo-studio.jpg) | ![Postcard in Downloads](evidence/native/postcard-file.jpg) | ![Summary pasted into Notepad](evidence/native/clipboard-paste.jpg) |
+| NGO studio | System-saved postcard in Files |
+| --- | --- |
+| ![NGO Studio dashboard](evidence/native/ngo-studio.jpg) | ![Postcard in Downloads](evidence/native/postcard-file.jpg) |
 
-| Final HAP save confirmation | Clipboard copy confirmation | Picker cancellation recovery |
-| --- | --- | --- |
-| ![Postcard saved successfully](evidence/native/postcard-saved.jpg) | ![Impact summary copied](evidence/native/clipboard-copy.jpg) | ![Picker cancellation returned to the preview](evidence/native/postcard-cancel-recovered.jpg) |
+| Postcard actions | Save confirmation |
+| --- | --- |
+| ![Share and Save actions on the postcard](evidence/native/postcard-share-actions.jpg) | ![Postcard saved as PNG](evidence/native/postcard-share-saved.jpg) |
 
-The original product already had the giving model, web cabin, shop, vinyls, impact history and NGO studio. The hackathon work adds the ArkTS/ArkUI client, secure native sessions, a versioned REST API shared with the web business logic, and the system postcard export and pasteboard flow.
+The original product already had the giving model, web cabin, shop, vinyls, impact history and NGO studio. The hackathon work adds the ArkTS/ArkUI client, secure native sessions, a versioned REST API shared with the web business logic, and the native postcard sharing and file export.
 
 ## Platform capability and validation target
 
-The postcard is assembled from live `/share` data, captured from ArkUI, encoded as PNG with Image Kit and saved only after the donor chooses a destination through OpenHarmony's `DocumentViewPicker`. A privacy-conscious text summary is sent to the system pasteboard. Both handoffs were exercised in the Oniro emulator: the saved PNG appeared in Files, and Notepad received the copied text. See [DEMO.md](DEMO.md) and [TEST_REPORT.md](TEST_REPORT.md).
+The postcard uses live `/share` data. ArkUI captures the preview and Image Kit encodes it as a PNG. **Share postcard** opens the system share sheet, verified on a Huawei HarmonyOS 7 phone. **Save postcard** asks where to write the PNG through OpenHarmony's `DocumentViewPicker`, verified on Oniro. The tested Oniro emulator has no compatible share chooser, so users can save the PNG there. See [DEMO.md](DEMO.md) and [TEST_REPORT.md](TEST_REPORT.md).
 
 The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/API 23, declares a minimum API 20, and was tested on Oniro v7.0.4 running OpenHarmony 7.0/API 26 on an x86_64 QEMU phone with KVM. See [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md) for measured versions and acceleration evidence.
 
@@ -57,14 +57,16 @@ The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/AP
 This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
 
 - Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `146da552e5bd881ea6963196fc62e53aa8ec1e09` on `feat/oniro-native`.
+- Tested native source revision: `6b9b7ed9527eeac7be38dadbb91121716261f782` on `feat/oniro-native`.
 - Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
 - Tested backend commit: `a5edf993fb4162ce865c1b5cf10e2c6dff6be326` on `feat/rest-api`.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 - Native-to-web feature matrix: [FEATURE_PARITY.md](FEATURE_PARITY.md).
 - API contract and examples live in the backend's [`docs/openapi.yaml`](https://github.com/abfahrt-hackatum/charity-cabin/blob/ecbfd518889f6b437e2b9ac803e961dbab17bd8b/docs/openapi.yaml) and [`API.md`](https://github.com/abfahrt-hackatum/charity-cabin/blob/ecbfd518889f6b437e2b9ac803e961dbab17bd8b/API.md).
 
-The app asks for a server origin on its connection screen. The emulator default is `http://10.0.2.2:5173`, which reaches the private local bridge; released devices should use a public HTTPS origin. The origin is validated and saved on-device. No machine-specific host address is baked into the UI flow.
+The app defaults to the published preview API at `https://feat-rest-api-charity-cabin.cloudflare-016.workers.dev` and can change it on the connection screen. The emulator's local bridge is reachable at `http://10.0.2.2:5173`. The origin is validated and saved on-device. No machine-specific host address is baked into the UI flow.
+
+The sign-in screen keeps one-tap shortcuts out of the donor view until the hero image is tapped five times quickly: `demo@charitycabin.app` (four months in), `maxed@charitycabin.app` (every furnishing maxed), both with password `cabin-demo`, and **New donor**, which registers a random synthetic account and opens onboarding. The same gesture reveals **Server connection**. The NGO Studio is not part of the demo journey; its demo account can still be entered manually.
 
 The remote backend branch contains the deployed base. The tested reward badge commit and the native branch are local. Both repositories returned 404 to an unauthenticated GitHub API request. Public access remains an owner action. [Developer setup](DEV_SETUP.md)
 
@@ -114,7 +116,7 @@ The signed package is exported to `dist/charity-cabin.hap` (ignored by Git). Its
 Observed during development on the Oniro x86_64 emulator and SDK 6.1:
 
 - The official App Builder SDK and template built and signed the ArkTS/ArkUI app in an isolated Docker environment. QEMU used KVM with `-enable-kvm -cpu host`; the guest exposed the system Files picker and accepted HDC input and screenshots.
-- ArkUI component capture plus Image Kit produced a PNG that the OpenHarmony `DocumentViewPicker` saved to Downloads. The file was visible in Files, and the pasteboard summary was readable in Notepad. These APIs gave the native app a concrete system handoff without broad storage permission.
+- ArkUI component capture plus Image Kit produced a PNG that the OpenHarmony `DocumentViewPicker` saved to Downloads. The file was visible in Files. On HarmonyOS 7, the operating system opened the share sheet for the rendered image. The OpenHarmony SDK lacks Share Kit declarations, so the app loads Huawei's system module at runtime when available. The emulator returned `16000001` for the generic share chooser, and the save action remained available.
 - The Oniro API 26 TestKit driver found the visible brand text, but its ArkUI `Component.getText()` returned `null`. Removing the redundant text getter and asserting visibility through `waitForComponent` made the launch test reliable. This workaround is specific to the observed emulator/TestKit behavior.
 - The API 23 SDK's bundled offline signing profile reported a validity end date in 2023; `oniro-app app verify` still reported the HAP signature valid and the emulator installed the package. This development profile is suitable only for the local verification performed here. The release process needs a current submission-appropriate signing identity.
 - A Huawei phone running HarmonyOS 7/API 26 rejected the emulator HAP with `9568393`. Signing the unsigned build in Docker with the owner's Huawei certificate and a debug profile for the phone resolved it. The signed HAP passed signature verification, installed over USB and opened the app. [Huawei CLI signing guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-command-line-building-app/)

@@ -1,6 +1,6 @@
 import { http } from '@kit.NetworkKit';
 
-export const DEFAULT_ORIGIN: string = 'http://10.0.2.2:5173';
+export const DEFAULT_ORIGIN: string = 'https://feat-rest-api-charity-cabin.cloudflare-016.workers.dev';
 
 interface ApiProblem {
   code: string;

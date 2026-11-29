@@ -29,30 +29,50 @@ export struct ActionButton {
 @ComponentV2
 export struct PageHeader {
   @Require @Param label: string;
+  @Param actionLabel: string = '';
+  @Param balance: number = -1;
   @Event onBack: () => void = () => {};
+  @Event onAction: () => void = () => {};
 
   build() {
     Row({ space: 12 }) {
-      Button('‹', { type: ButtonType.Circle })
-        .width(46)
-        .height(46)
-        .fontSize(32)
-        .fontColor(Theme.cocoa)
-        .backgroundColor(Theme.paper)
-        .border({ width: 1, color: Theme.border })
-        .accessibilityText('Back')
-        .id('back')
-        .onClick(() => this.onBack())
+      Button({ type: ButtonType.Circle }) {
+        Image($rawfile('back.svg')).width(22).height(22)
+      }
+      .width(44)
+      .height(44)
+      .backgroundColor(Theme.paper)
+      .border({ width: 2, color: Theme.border })
+      .shadow({ radius: 0, offsetY: 2, color: Theme.border })
+      .accessibilityText('Back')
+      .id('back')
+      .onClick(() => this.onBack())
       Text(this.label)
         .fontFamily(Theme.headingFont)
-        .fontSize(28)
+        .fontSize(30)
         .fontColor(Theme.cocoa)
         .layoutWeight(1)
         .accessibilityLevel('yes')
+      if (this.balance >= 0) {
+        GlimmerBalance({ balance: this.balance })
+      }
+      if (this.actionLabel) {
+        Button({ type: ButtonType.Circle }) {
+          Image($rawfile('share.svg')).width(22).height(22)
+        }
+        .width(44)
+        .height(44)
+        .backgroundColor(Theme.paper)
+        .border({ width: 2, color: Theme.border })
+        .shadow({ radius: 0, offsetY: 2, color: Theme.border })
+        .accessibilityText(this.actionLabel)
+        .id('header-action')
+        .onClick(() => this.onAction())
+      }
     }
     .width('100%')
     .constraintSize({ maxWidth: 600 })
-    .padding({ left: 18, right: 18, top: 12, bottom: 8 })
+    .padding({ left: 20, right: 20, top: 24, bottom: 8 })
   }
 }
 
@@ -104,19 +124,55 @@ export struct Feedback {
 }
 
 @ComponentV2
+export struct CabinToast {
+  @Require @Param message: string;
+  @Param error: boolean = false;
+
+  build() {
+    Text(this.message)
+      .fontFamily(Theme.boldFont)
+      .fontSize(14)
+      .fontColor(Theme.cream)
+      .textAlign(TextAlign.Start)
+      .constraintSize({ maxWidth: 262 })
+      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .backgroundColor(this.error ? Theme.clay : Theme.cocoa)
+      .borderRadius(16)
+      .shadow({ radius: 12, offsetY: 4, color: '#409A4A2E' })
+      .transition(TransitionEffect.OPACITY
+        .combine(TransitionEffect.translate({ y: 8 }))
+        .animation({ duration: 240, curve: Curve.EaseOut }))
+  }
+}
+
+@ComponentV2
+export struct Glimmer {
+  @Param pixels: number = 16;
+  @Param muted: boolean = false;
+
+  build() {
+    if (this.muted) {
+      Image($rawfile('glimmer-muted.svg')).width(this.pixels).height(this.pixels).accessibilityLevel('no')
+    } else {
+      Image($rawfile('glimmer.svg')).width(this.pixels).height(this.pixels).accessibilityLevel('no')
+    }
+  }
+}
+
+@ComponentV2
 export struct GlimmerBalance {
   @Require @Param balance: number;
 
   build() {
-    Row({ space: 5 }) {
-      Text('✦').fontSize(22).fontColor(Theme.gold)
-      Text(String(this.balance)).fontFamily(Theme.boldFont).fontSize(17).fontColor(Theme.cocoa)
+    Row({ space: 8 }) {
+      Glimmer({ pixels: 22 })
+      Text(String(this.balance)).fontFamily(Theme.headingFont).fontSize(16).fontColor(Theme.cocoa)
     }
-    .height(42)
-    .padding({ left: 13, right: 13 })
+    .height(38)
+    .padding({ left: 16, right: 16 })
     .backgroundColor(Theme.paper)
     .borderRadius(24)
-    .border({ width: 1, color: Theme.border })
+    .border({ width: 2, color: Theme.border })
     .accessibilityText(this.balance + ' Glimmers')
     .id('glimmer-balance')
   }

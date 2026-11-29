@@ -8,11 +8,11 @@
 
 **Product pitch**. Charity Cabin turns recurring giving into a cabin you build over time. See where your giving goes, collect daily Glimmers and unlock furnishings linked to the causes you support.
 
-**Desired demonstration**. Open the same seeded donor account on web and mobile, spend its accumulated Glimmers on a furnishing in the native room, and see that change appear on the web. From Impact, preview and save a postcard built from the donor's cabin and a limited impact summary.
+**Desired demonstration**. Open the same seeded donor account on web and mobile, spend its accumulated Glimmers on a furnishing in the native room, and see that change appear on the web. From Impact, preview and share or save a postcard built from the donor's cabin and a limited impact summary.
 
-**Lead challenge theme**. Unification. The same account and persisted cabin carry across web and native. The postcard gives the donor a user-controlled way to carry an update from Charity Cabin into the system's Files interface or paste it into another app.
+**Lead challenge theme**. Unification. The same account and persisted cabin carry across web and native. The postcard gives the donor a user-controlled way to carry an update from Charity Cabin into the HarmonyOS share sheet or the system file picker.
 
-**Distinctive platform capability**. Capture the rendered ArkUI postcard, encode it as a PNG and let the donor choose its location in the OpenHarmony system file picker. A text summary can be written to the OpenHarmony system pasteboard. See [DEMO.md](DEMO.md) and [TEST_REPORT.md](TEST_REPORT.md) for demonstration steps and verification.
+**Distinctive platform capability**. Capture the rendered ArkUI postcard and encode it as a PNG. The donor can open the HarmonyOS share sheet or select a location through the system file picker. See [DEMO.md](DEMO.md) and [TEST_REPORT.md](TEST_REPORT.md) for demonstration steps and verification.
 
 ## Target
 
@@ -27,7 +27,7 @@
 2. Collect available Glimmers, pinch to zoom the native Cabin, pan from a furnishing, and tap it to view details. Tap Mochi to see its accessible response, then show the ready fireplace upgrade before resetting the view.
 3. Preview an affordable Shop furnishing and buy it with Glimmers.
 4. Reload the corresponding web Cabin to see the same furniture and balance.
-5. Open Impact and the native postcard preview, save it through the system's file picker, and open the PNG from Files. Use system pasteboard to hand off the text summary when a PNG destination is unavailable.
+5. Open Impact and the postcard preview. On the supported Huawei phone, open the OS share sheet. On the Oniro emulator, save the PNG through the file picker and open it in Files.
 
 ## Acceptance checks
 
@@ -37,7 +37,7 @@
 - [x] The ready room fireplace upgrade changes the sprite and wallet while preserving the furnishing position. Mochi tap feedback follows the system animation-reduction setting; both enabled and disabled paths passed Hypium.
 - [ ] A visual web reload after the native furnishing purchase is still needed. The API integration suite verifies consistent shared-service/D1 state, but the host browser UI was unavailable for a post-purchase capture.
 - [x] The postcard PNG was saved by the system picker to Downloads and visible in Files; no third-party share URL is created.
-- [x] Cancelling the system file picker returned to the postcard preview with both actions available and explicit cancellation feedback; the summary was copied and pasted into Notepad.
+- [x] The Huawei debug HAP opened the HarmonyOS share sheet. The Oniro emulator kept the save action available when its share chooser could not open.
 
 ## Scope boundaries
 

@@ -9,6 +9,8 @@
 | Eclipse Oniro app scaffold and development Agent Skills | `eclipse-oniro4openharmony/agent-skills` at `0f878dfbd0ca855e1865fb947cc58de9727dfafd` | Platform development conventions, CLI and SDK verification, emulator and UI testing |
 | Codex PDF skill | Documents runtime `26.1123.11515` | Workshop extraction, OCR and slide inspection |
 | Codex shell, web, image inspection and computer-use tools (including CUA) | Session runtime; exact build versions not exposed | Source discovery, official documentation, coding, screenshot review, UI hierarchy/device input and available browser-surface inspection |
+| omp research lead agent | `deepseek/deepseek-v4-flash`; exact point release not exposed | Challenge/API/product research synthesis and document authoring for the native-integration study |
+| Five read-only omp scout sub-agents | Inherited `deepseek/deepseek-v4-flash` | Independent source checks for Path A compliance, Form Kit widgets, notifications/links/calendar/background tasks, intelligence/sensors, and the Charity Cabin data model |
 
 No external MCP server was used. The available shell, repository, image inspection, collaboration and web-search tools were provided by this coding session; exact product build versions were not exposed. No product inference API or AI service is present.
 
@@ -36,6 +38,9 @@ No external MCP server was used. The available shell, repository, image inspecti
 | 2026-11-28 | Lead Codex agent | Finish the donor Settings checks without displacing `/room` as the primary path | Added Hypium native slider drag/save/reload coverage and captured persisted 56/14.7% allocation; exercised 7/30-day clock jumps, Impact history, and the resulting 210 Glimmers. Restored the local demo fixture after these mutations; native commit `aa34179d6bd5452e777abff53a90514874f7ce04`. | Hypium passed 10/10. UI input taps did not move the slider; the official TestKit `PointerMatrix` touch path did and showed the saved allocation after server reload. The donor room is left on its seeded 221-Glimmer state. |
 | 2026-11-28 | Lead Codex agent | Keep the donor room visually close to the web app and verify its primary collect action | Updated cabin navigation icons, unread badge and Collect button; captured the refreshed cabin and post-collect state. Native source commit `6f3162b571120739fa7e688a3d2fb6b8c0ea567c`. | Built and signed the exact HAP; lint had 0 errors and the existing INTERNET diagnostic. Latest Hypium run passed 9 tests with no assertion failures and timed out after 15 seconds on the lower-priority Settings slider. On device, Collect called the real API, changed 221→246, displayed “Collected 25 Glimmers.” and hid the action. Restored the local fixture, relaunched the demo room, and smoke confirmed PID 11656 alive with a nonblank screen. No additional agent was used for this focused slice. |
 
+| 2026-11-29 | Lead Codex agent | Put OS sharing first on the donor postcard and keep PNG export as the secondary action | Shared ArkUI PNG renderer, HarmonyOS Share Kit, OS chooser fallback and updated device/docs evidence | Built and signed in Docker. The physical Huawei phone opened the native share sheet, confirmed by owner and app log. Oniro had no share chooser; Save exported a PNG and Back returned to the preview without exporting a second file. |
+| 2026-11-29 | omp research lead + five read-only scouts | Research meaningful native HarmonyOS integrations for a Path A submission and recommend one, without implementing it | `NATIVE_INTEGRATION_RESEARCH.md`; updated research disclosure in this file; no application or backend code changed | Official challenge statement, FAQ, README and 22 workshop slides re-read; installed API 23 SDK declarations inspected in Docker; read-only emulator and phone package probes; five independent scoped research results cross-checked; every claim labelled verified, assumed or unverified. |
+
 ## Workflow
 
 On 2026-11-29, the lead agent used the project's Oniro CLI to rehearse a donor journey on the previously verified HAP. It used a private VNC stream and FFmpeg for emulator footage and headless Chromium for the same synthetic donor's web room. The agent inspected the 133-Glimmer balance and matching fireplace artwork in both captures, checked the postcard save confirmation and reviewed frames of the captioned local MP4. The participant's official video remains outstanding. [Verification report](TEST_REPORT.md)
@@ -58,7 +63,7 @@ The backend agent owned REST implementation, the environment agent owned Docker/
 
 ### Testing and debugging
 
-Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes require observed acceptance checks and evidence. The final backend run passed 61 Vitest tests, type/Svelte check, production build and 7 REST API integration groups. Native SDK lint has zero errors and one permission diagnostic. The current Hypium suite passed all 12 cases using a 25-second case limit. Settings save and reload took 16.82 seconds, which exceeds the earlier 15-second limit. Mochi was tested with the system transition-animation setting on and off. The exact signed HAP verified, installed, launched, and exercised against the local API and system file/clipboard services. The initial TestKit `getText()` assertion was corrected after it returned null on API 26, then rerun successfully. The lead agent reviewed delegated changes. No separate human code review has been recorded.
+Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes require observed acceptance checks and evidence. The final backend run passed 61 Vitest tests, type/Svelte check, production build and 7 REST API integration groups. Native SDK lint has zero errors and one permission diagnostic. The current Hypium suite passed all 12 cases using a 25-second case limit. Settings save and reload took 16.82 seconds, which exceeds the earlier 15-second limit. Mochi was tested with the system transition-animation setting on and off. The exact signed HAP verified, installed, launched, and exercised against the local API and system file/clipboard services. The initial TestKit `getText()` assertion was corrected after it returned null on API 26, then rerun successfully. The lead agent reviewed delegated changes. No separate human code review has been recorded. The project owner checked the native share action on the signed Huawei build and reported that it worked.
 
 | Generated work | Review and validation | Record |
 | --- | --- | --- |
@@ -66,6 +71,47 @@ Report results in [TEST_REPORT.md](TEST_REPORT.md). Feature status changes requi
 | Backend shared services and REST API | Lead agent reviewed authentication, roles, ownership, validation and local environment configuration; Vitest, type/Svelte check, production build and compiled Worker API tests ran after implementation. Direct ESLint and changed-file Prettier pass. | Backend `feat/rest-api` commit in [ARCHITECTURE.md](ARCHITECTURE.md); details in [TEST_REPORT.md](TEST_REPORT.md). Combined `npm run lint` fails on unchanged pitch teaching markup. |
 | Docker development environment and scripts | Lead agent inspected Compose mounts/networking, live QEMU arguments and `/dev/kvm`, ran `doctor`, host/guest health probes and scripts for build, tests, logs, screenshots, hierarchy and input. | [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md), [DEV_SETUP.md](DEV_SETUP.md) |
 | Challenge checklist, brief and workshop summary | Lead agent reviewed the source-traceable requirements, workshop recommendations and screenshots prepared by the challenge agent. | [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md), [HACKATHON_BRIEF.md](HACKATHON_BRIEF.md) |
+
+## Native integration research (2026-11-29)
+
+This was a research and recommendation task. No application or backend code, manifest, signing configuration or submission record was changed.
+
+### Tools and models
+
+- Lead research agent: omp coding agent, `deepseek/deepseek-v4-flash`. Tools: `read` (local files and URLs), `bash` (Docker/HDC probes and SDK inspection), `web_search`, `write`/`edit` for the two research documents.
+- Five read-only `scout` sub-agents, all on the inherited `deepseek/deepseek-v4-flash` model, with `read`/web search only. They had no shell and could not edit files.
+- SDK ground truth came from the project's Docker container `charity-cabin-native-oniro-1`, not from model memory: `/oniro/sdk/linux/23/ets` (OpenHarmony 6.1 / API 23), including Form Kit, Notification Kit, Calendar Kit, BackgroundTasks Kit, sensor declarations, and `toolchains/lib/PermissionDefinitions.json`.
+- Device ground truth came from read-only HDC probes of the Oniro API 26 emulator and the physical Huawei API 26 phone (package lists and launcher/form packages). No device state was changed for this research.
+
+### Sub-agent scopes and prompts
+
+| Agent | Scoped request | Main output |
+| --- | --- | --- |
+| `ChallengeAudit` | Confirm Path A vs Path C wording on slides 10–13; list mandatory vs recommended requirements and judging leverage; identify gimmicks. | Path A has no unique deliverables beyond the global list; Path B/C clauses must not be applied; demo recording and public repo are the real blockers. |
+| `WidgetResearch` | Verify Form Kit lifecycle/config, card restrictions, permissions, signing, emulator/phone support, refresh limits, samples and demo blockers. | Widget feasible; APIs since API 9; no permission/account; 10 s provider; 50 updates/day; card UI cannot use network or `setTimeout`; runtime addition unverified. |
+| `SystemSurfaceResearch` | Verify local notifications, actionable notifications, deep links, HTTPS App Linking, Calendar Kit, Live View, Reminder Agent, WorkScheduler. | Notification/deep link low risk; Calendar medium with region limit; Live View and phone Reminder Agent blocked by AGC approvals; HTTPS App Linking high setup cost. |
+| `IntelligenceResearch` | Verify Core Speech/Vision/Scan, Intents Kit, MindSpore Lite, biometrics, location/geofencing. | Speech/Vision/Scan are HMS-only and absent from the OpenHarmony SDK; TTS is China-mainland and needs a voice download; MindSpore is possible but multi-day; biometrics not emulated. |
+| `ProductResearch` | Map the donor journey, REST fields, native hook points, backend gaps and uncommitted state. | `/room` already supplies widget data; `/impact` has a write side effect; no widget/notification/deep-link plumbing exists; exact hook files identified. |
+
+### Validation method
+
+1. Read the official challenge statement, README, FAQ and all 22 workshop slides; the PDF has no text layer, so pages were rendered with Poppler and OCR-checked.
+2. Treated the installed SDK declarations as the source of truth for API presence and `@since` levels, and cross-checked them against official OpenHarmony/Huawei documentation.
+3. Cross-checked permissions against `PermissionDefinitions.json` (grant mode and availability level), not only prose.
+4. Used live, read-only package probes to confirm that both the emulator and the phone have form-render, launcher and (on the phone) widget-manager packages.
+5. Required each sub-agent to separate verified facts, assumptions and unverified claims, and re-checked the load-bearing claims (Form Kit APIs, permission modes, device packages, backend fields) in the lead session.
+6. Scored candidates with the owner's weights (speed 30%, reliability 25%, innovation 20%, user value 15%, native strength 10%) and ran a sensitivity check for the main failure modes.
+
+### Limitations
+
+- No widget was built or added, so runtime rendering/update behavior on either device remains unverified. This is stated explicitly in the research document.
+- Some Huawei documentation pages are JavaScript-only; their content was obtained from official OpenHarmony mirrors or search excerpts and is labelled accordingly.
+- The physical phone's launcher package list was inspected, but a third-party debug-signed widget was not added.
+- The research did not re-run the native test suite or the backend suite; this task changed no code.
+
+### Outcome
+
+`NATIVE_INTEGRATION_RESEARCH.md` recommends a **Cabin home-screen widget (Form Kit)** as the primary integration, an **actionable Glimmer notification + deep link** as the fallback, and a **Calendar giving anniversary** (or sensor parallax) as an optional stretch. Implementation is pending owner approval.
 
 ## Unsuccessful approaches
 

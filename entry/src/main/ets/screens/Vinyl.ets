@@ -1,7 +1,7 @@
 import { http } from '@kit.NetworkKit';
 import { EmptyBody, Playing, Vinyl as VinylEntry, VinylArt, VinylPurchase, VinylShelf, Wallet } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
-import { ActionButton, Feedback, GlimmerBalance, PageHeader, SectionTitle } from '../ui/Controls';
+import { ActionButton, Feedback, Glimmer, GlimmerBalance, PageHeader, SectionTitle } from '../ui/Controls';
 import { NgoMark } from '../ui/GivingControls';
 import { glimmerCount, MarketPager } from '../ui/shop/MarketControls';
 import { Theme } from '../ui/Theme';
@@ -23,9 +23,19 @@ export struct Vinyl {
   @Local private collectionOpen: boolean = false;
   @Local private recordIndex: number = 0;
   @Local private fresh: string = '';
+  private recordsSwiper: SwiperController = new SwiperController();
 
   aboutToAppear(): void {
     void this.load();
+  }
+
+  private goToRecord(index: number): void {
+    const count = this.data?.store.length ?? 0;
+    if (index < 0 || index >= count) {
+      return;
+    }
+    this.recordIndex = index;
+    this.recordsSwiper.changeIndex(index, true);
   }
 
   private async load(): Promise<void> {
@@ -123,8 +133,10 @@ export struct Vinyl {
       Row({ space: 8 }) {
         SectionTitle({ title: entry.title, description: entry.ngoName }).layoutWeight(1)
         if (!owned) {
-          Text('✦ ' + entry.price).fontFamily(Theme.boldFont).fontColor(Theme.sage).fontSize(16)
-            .accessibilityText(glimmerCount(entry.price))
+          Row({ space: 6 }) {
+            Glimmer({ pixels: 16, muted: entry.price > balance })
+            Text(String(entry.price)).fontFamily(Theme.boldFont).fontColor(Theme.sage).fontSize(16)
+          }.accessibilityText(glimmerCount(entry.price))
         }
       }.width('100%')
       Text(entry.description).fontFamily(Theme.bodyFont).fontColor(Theme.muted).fontSize(14)
@@ -208,14 +220,14 @@ export struct Vinyl {
                     description: this.data.collection.length ? 'You own the vinyl of every NGO you support.' :
                       'Each NGO you support brings its own vinyl.' })
                 } else {
-                  Swiper() {
+                  Swiper(this.recordsSwiper) {
                     ForEach(this.data.store, (entry: VinylEntry) => {
                       this.recordCard(entry, false, this.data?.wallet.spendable ?? 0)
                     }, (entry: VinylEntry) => entry.id)
-                  }.width('100%').index(this.recordIndex).indicator(false).loop(false)
+                  }.width('100%').indicator(false).loop(false)
                     .onChange((index: number) => { this.recordIndex = index; }).id('vinyl-offers')
                   MarketPager({ label: 'record', current: this.recordIndex, count: this.data.store.length,
-                    onChange: (index: number) => { this.recordIndex = index; } })
+                    onChange: (index: number) => { this.goToRecord(index); } })
                 }
               }
             }
