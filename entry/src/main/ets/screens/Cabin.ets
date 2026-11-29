@@ -1,7 +1,8 @@
+import { accessibility } from '@kit.AccessibilityKit';
 import { http } from '@kit.NetworkKit';
 import { CollectResult, EmptyBody, RoomData, RoomLayer, UpgradeResult } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
-import { CabinScene } from '../ui/CabinScene';
+import { CabinAnimation, CabinScene } from '../ui/CabinScene';
 import { ActionButton, GlimmerBalance } from '../ui/Controls';
 import { NgoMark } from '../ui/GivingControls';
 import { Theme } from '../ui/Theme';
@@ -12,12 +13,19 @@ export struct Cabin {
   @Require @Param api: ApiClient;
   @Param revision: number = 0;
   @Param returnNote: string = '';
+  @Param returnAnimation: CabinAnimation | undefined = undefined;
   @Event onNavigate: (route: string, parameter: string) => void = (_: string, __: string) => {};
   @Event onSessionExpired: () => void = () => {};
   @Local private state: ActionState = new ActionState();
   @Local private data: RoomData | undefined = undefined;
   @Local private selected: RoomLayer | undefined = undefined;
+  @Local private sceneAnimation?: CabinAnimation;
+  @Local private flyingCount: number = 0;
+  @Local private flyProgress: number = 0;
+  private viewWidth: number = 0;
+  private viewHeight: number = 0;
   private noticeTimer: number = -1;
+  private flightTimer: number = -1;
 
   aboutToAppear(): void {
     void this.load();
@@ -25,6 +33,7 @@ export struct Cabin {
 
   aboutToDisappear(): void {
     clearTimeout(this.noticeTimer);
+    clearTimeout(this.flightTimer);
   }
 
   private showNotice(message: string): void {
@@ -43,7 +52,9 @@ export struct Cabin {
 
   private async load(): Promise<void> {
     await this.state.run(async () => {
-      this.data = await this.api.get<RoomData>('/room');
+      const data = await this.api.get<RoomData>('/room');
+      this.sceneAnimation = this.returnAnimation;
+      this.data = data;
       this.showNotice(this.returnNote);
     }, this.onSessionExpired);
   }
@@ -59,22 +70,47 @@ export struct Cabin {
     }
   }
 
+  private flyGlimmers(count: number): void {
+    if (count <= 0) {
+      return;
+    }
+    try {
+      if (accessibility.isAnimationReduceEnabledSync()) {
+        return;
+      }
+    } catch (_) {
+      // Older devices still support the regular animation.
+    }
+    clearTimeout(this.flightTimer);
+    this.flyProgress = 0;
+    this.flyingCount = Math.min(count, 6);
+    this.flightTimer = setTimeout(() => {
+      this.getUIContext().animateTo({
+        duration: 730, curve: Curve.EaseInOut, onFinish: () => { this.flyingCount = 0; }
+      }, () => { this.flyProgress = 1; });
+    }, 35);
+  }
+
   private async collect(): Promise<void> {
     await this.state.run(async () => {
       const body: EmptyBody = {};
       const result = await this.api.send<CollectResult>('/room/collect', http.RequestMethod.POST, body);
+      this.flyGlimmers(result.collected);
       this.data = await this.api.get<RoomData>('/room');
       this.showNotice(result.collected > 0 ? 'Collected ' + result.collected + ' Glimmers.' : 'Everything is collected.');
     }, this.onSessionExpired);
   }
 
   private async upgrade(id: string): Promise<void> {
+    const previous = this.selected;
     await this.state.run(async () => {
       const body: EmptyBody = {};
       const result = await this.api.send<UpgradeResult>('/room/items/' + encodeURIComponent(id) + '/upgrade',
         http.RequestMethod.POST, body);
+      const room = await this.api.get<RoomData>('/room');
       this.selected = undefined;
-      this.data = await this.api.get<RoomData>('/room');
+      this.sceneAnimation = { id: result.upgraded, kind: 'upgrade', previous: previous, level: result.level };
+      this.data = room;
       this.showNotice(result.name + ' reached level ' + result.level + '.');
     }, this.onSessionExpired);
   }
@@ -243,7 +279,7 @@ export struct Cabin {
       if (this.data) {
         CabinScene({ api: this.api, layers: this.data.layers, fullscreen: true, initialZoom: 1.32,
           interactive: true, showUpgradeBadges: true, spendable: this.data.wallet.spendable,
-          selected: this.selected?.id ?? '', onSelect: (id: string) => this.select(id) })
+          selected: this.selected?.id ?? '', sceneAnimation: this.sceneAnimation, onSelect: (id: string) => this.select(id) })
           .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).id('cabin-scene')
         if (this.selected) {
           this.itemPanel(this.selected)
@@ -262,6 +298,20 @@ export struct Cabin {
           .constraintSize({ maxWidth: 300 }).padding(20)
       }
       this.header()
+      ForEach([0, 1, 2, 3, 4, 5].slice(0, this.flyingCount), (spark: number) => {
+        Text('✦').fontSize(16 + (spark % 3) * 3).fontColor(Theme.gold)
+          .position({ left: 89 + spark * 9, bottom: 39 + (spark % 2) * 9 })
+          .translate({
+            x: Math.max(0, this.viewWidth - 174 - spark * 9) * this.flyProgress +
+              Math.sin(this.flyProgress * Math.PI) * (spark - 2.5) * 17,
+            y: -Math.max(0, this.viewHeight - 80) * this.flyProgress
+          })
+          .opacity(1 - this.flyProgress).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
+      }, (spark: number) => String(spark))
     }.width('100%').height('100%').backgroundColor(Theme.cream)
+      .onAreaChange((_old: Area, area: Area) => {
+        this.viewWidth = Number(area.width);
+        this.viewHeight = Number(area.height);
+      })
   }
 }

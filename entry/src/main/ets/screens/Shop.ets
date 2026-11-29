@@ -155,7 +155,7 @@ export struct OfferPreview {
   @Require @Param api: ApiClient;
   @Require @Param itemId: string;
   @Event onBack: () => void = () => {};
-  @Event onPlaced: (note: string) => void = (_: string) => {};
+  @Event onPlaced: (id: string, note: string) => void = (_: string, __: string) => {};
   @Event onSessionExpired: () => void = () => {};
   @Local private state: ActionState = new ActionState();
   @Local private data: PreviewData | undefined = undefined;
@@ -173,8 +173,9 @@ export struct OfferPreview {
   private async purchase(item: Offer): Promise<void> {
     await this.state.run(async () => {
       const body: EmptyBody = {};
-      await this.api.send<PurchaseResult>('/shop/' + encodeURIComponent(item.id) + '/purchase', http.RequestMethod.POST, body);
-      this.onPlaced(item.name + ' is now in your cabin.');
+      const result = await this.api.send<PurchaseResult>('/shop/' + encodeURIComponent(item.id) + '/purchase',
+        http.RequestMethod.POST, body);
+      this.onPlaced(result.purchased, item.name + ' is now in your cabin.');
     }, this.onSessionExpired);
   }
 
@@ -210,7 +211,7 @@ export struct OfferPreview {
   @Builder
   actions(data: PreviewData) {
     if (data.item.owned) {
-      ActionButton({ label: 'Already in your cabin', secondary: true, onAction: () => this.onPlaced('') })
+      ActionButton({ label: 'Already in your cabin', secondary: true, onAction: () => this.onPlaced('', '') })
     } else if (data.item.loyalty && !data.item.loyalty.unlocked) {
       ActionButton({ label: 'Unlocks in ' + months(data.item.loyalty.remaining), active: false })
     } else if (!data.item.available) {

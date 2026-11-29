@@ -9,6 +9,7 @@ import { SignIn } from '../screens/SignIn';
 import { Studio } from '../screens/Studio';
 import { Vinyl } from '../screens/Vinyl';
 import { ApiError, errorMessage } from '../services/ApiClient';
+import { CabinAnimation } from '../ui/CabinScene';
 import { Feedback } from '../ui/Controls';
 import { Theme } from '../ui/Theme';
 import { SessionViewModel } from '../viewmodels/SessionViewModel';
@@ -20,6 +21,7 @@ struct Index {
   @Local private stack: NavPathStack = new NavPathStack();
   @Local private revision: number = 0;
   @Local private cabinNote: string = '';
+  @Local private cabinAnimation?: CabinAnimation;
 
   aboutToAppear(): void {
     const fonts = this.getUIContext().getFont();
@@ -35,6 +37,7 @@ struct Index {
 
   private navigate(path: string, parameter: string = ''): void {
     this.cabinNote = '';
+    this.cabinAnimation = undefined;
     this.stack.pushPathByName(path, parameter);
   }
 
@@ -43,8 +46,9 @@ struct Index {
     this.revision++;
   }
 
-  private toCabin(note: string): void {
+  private toCabin(note: string, animation?: CabinAnimation): void {
     this.cabinNote = note;
+    this.cabinAnimation = animation;
     this.stack.clear();
     this.revision++;
   }
@@ -82,11 +86,13 @@ struct Index {
           openOffer: (id: string) => this.navigate('offer', id), onSessionExpired: () => this.expire() })
       } else if (route === 'offer') {
         OfferPreview({ api: this.session.api, itemId: parameter as string,
-          onBack: () => this.back(), onPlaced: (note: string) => this.toCabin(note),
+          onBack: () => this.back(), onPlaced: (id: string, note: string) => {
+            this.toCabin(note, id ? { id: id, kind: 'place' } : undefined);
+          },
           onSessionExpired: () => this.expire() })
       } else if (route === 'vinyl') {
         Vinyl({ api: this.session.api, onBack: () => this.back(),
-          onPlayed: (note: string) => this.toCabin(note), onSessionExpired: () => this.expire() })
+          onPlayed: (note: string) => this.toCabin(note, { id: 'record-player', kind: 'focus' }), onSessionExpired: () => this.expire() })
       } else if (route === 'impact') {
         Impact({ api: this.session.api, onBack: () => this.back(), onSettings: () => this.navigate('settings'),
           onPostcard: () => this.navigate('postcard'), onSessionExpired: () => this.expire() })
@@ -109,7 +115,7 @@ struct Index {
       } else if (this.session.user?.onboarded) {
         Navigation(this.stack) {
           Cabin({ api: this.session.api, revision: this.revision,
-            returnNote: this.cabinNote, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
+            returnNote: this.cabinNote, returnAnimation: this.cabinAnimation, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
             onSessionExpired: () => this.expire() })
         }.hideTitleBar(true).mode(NavigationMode.Stack).navDestination(this.destination)
           .width('100%').height('100%').backgroundColor(Theme.cream)

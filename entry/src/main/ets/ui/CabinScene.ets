@@ -8,6 +8,15 @@ import { CabinLight } from './CabinLight';
 
 const WIDTH: number = 1798;
 const HEIGHT: number = 1876;
+const MAX_ZOOM: number = 2.6;
+const SPARKS: number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+export interface CabinAnimation {
+  id: string;
+  kind: 'place' | 'upgrade' | 'focus';
+  previous?: RoomLayer;
+  level?: number;
+}
 
 export function cabinLayers(layers: RoomLayer[], preview?: RoomLayer): RoomLayer[] {
   const result = [...layers];
@@ -46,6 +55,7 @@ export struct CabinScene {
   @Require @Param layers: RoomLayer[];
   @Param preview: RoomLayer | undefined = undefined;
   @Param selected: string = '';
+  @Param sceneAnimation: CabinAnimation | undefined = undefined;
   @Param spendable: number = 0;
   @Param interactive: boolean = false;
   @Param fullscreen: boolean = false;
@@ -62,6 +72,18 @@ export struct CabinScene {
   @Local private mochiPose: number = 0;
   @Local private reduceMotion: boolean = false;
   @Local private night: boolean = false;
+  @Local private activeAnimation?: CabinAnimation;
+  @Local private itemOpacity: number = 1;
+  @Local private itemScaleX: number = 1;
+  @Local private itemScaleY: number = 1;
+  @Local private lift: number = 0;
+  @Local private previousOpacity: number = 0;
+  @Local private previousScale: number = 1;
+  @Local private burstOpacity: number = 0;
+  @Local private burstTravel: number = 0;
+  private playedAnimation?: CabinAnimation;
+  private loadedSprites: Set<string> = new Set<string>();
+  private animationTimer: number = -1;
   private roomPreferences?: preferences.Preferences;
   private suppressNextClick: boolean = false;
   private mochiTimer: number = -1;
@@ -76,6 +98,7 @@ export struct CabinScene {
       clearTimeout(this.mochiTimer);
       this.mochiTimer = -1;
       this.mochiPose = 0;
+      this.finishAnimation();
     }
   }
 
@@ -106,6 +129,7 @@ export struct CabinScene {
   }
 
   aboutToDisappear(): void {
+    this.finishAnimation();
     clearTimeout(this.mochiTimer);
     this.mochiTimer = -1;
     if (this.motionListenerRegistered) {
@@ -199,6 +223,167 @@ export struct CabinScene {
     this.viewportWidth = Number(area.width);
     this.viewportHeight = Number(area.height);
     this.clampPan(this.moveX, this.moveY);
+    this.prepareAnimation();
+  }
+
+  @Monitor('sceneAnimation', 'layers')
+  prepareAnimation(): void {
+    const animation = this.sceneAnimation;
+    if (!animation || animation === this.playedAnimation || this.stageWidth() <= 0) {
+      return;
+    }
+    const layer = this.layers.find((item: RoomLayer) => item.id === animation.id);
+    if (!layer) {
+      return;
+    }
+    this.finishAnimation();
+    this.playedAnimation = animation;
+    if (this.reduceMotion) {
+      this.focusOn(layer.box);
+      return;
+    }
+    this.activeAnimation = animation;
+    this.itemOpacity = animation.kind === 'focus' ? 1 : 0;
+    this.itemScaleX = animation.kind === 'focus' ? 1 : 0.92;
+    this.itemScaleY = animation.kind === 'place' ? 1.06 : this.itemScaleX;
+    this.lift = animation.kind === 'place' ? -0.45 : 0;
+    this.previousOpacity = animation.previous ? 1 : 0;
+    this.previousScale = 1;
+    this.burstOpacity = 0;
+    this.burstTravel = 0;
+    // Give the new sprite a frame to mount, with a bounded wait for network artwork.
+    this.scheduleFocus(animation, layer, this.loadedSprites.has(layer.id + layer.url) ? 45 : 550);
+  }
+
+  private mediaLoaded(layer: RoomLayer): void {
+    this.loadedSprites.add(layer.id + layer.url);
+    const animation = this.activeAnimation;
+    if (animation?.id === layer.id && this.animationTimer !== -1) {
+      this.scheduleFocus(animation, layer, 45);
+    }
+    this.onMediaLoad(layer.id);
+  }
+
+  private scheduleFocus(animation: CabinAnimation, layer: RoomLayer, delay: number): void {
+    clearTimeout(this.animationTimer);
+    this.animationTimer = setTimeout(() => {
+      this.animationTimer = -1;
+      if (this.activeAnimation !== animation) {
+        return;
+      }
+      this.getUIContext().animateTo({
+        duration: 980,
+        curve: Curve.EaseInOut,
+        onFinish: () => { if (this.activeAnimation === animation) this.celebrate(animation); }
+      }, () => this.focusOn(layer.box));
+    }, delay);
+  }
+
+  private focusOn(box: Box): void {
+    const stageWidth = this.stageWidth();
+    const stageHeight = stageWidth * HEIGHT / WIDTH;
+    const itemWidth = box.w * stageWidth / WIDTH;
+    const itemHeight = box.h * stageHeight / HEIGHT;
+    const focusZoom = Math.min(this.viewportWidth / (3 * itemWidth), this.viewportHeight / (3 * itemHeight));
+    this.zoom = Math.min(MAX_ZOOM, Math.max(this.initialZoom, focusZoom));
+    this.clampPan((WIDTH / 2 - box.x - box.w / 2) * stageWidth / WIDTH * this.zoom,
+      (HEIGHT / 2 - box.y - box.h / 2) * stageHeight / HEIGHT * this.zoom);
+  }
+
+  private celebrate(animation: CabinAnimation): void {
+    const context = this.getUIContext();
+    const finish = (): void => {
+      if (this.activeAnimation === animation) {
+        this.finishAnimation();
+      }
+    };
+    if (animation.kind === 'focus') {
+      context.keyframeAnimateTo({ onFinish: finish }, [
+        { duration: 270, event: () => { this.burstOpacity = 1; } },
+        { duration: 560, event: () => { this.burstOpacity = 0; } }
+      ]);
+      return;
+    }
+    if (animation.kind === 'upgrade') {
+      context.keyframeAnimateTo({ onFinish: finish }, [
+        { duration: 180, event: () => { this.previousScale = 1.06; } },
+        { duration: 135, event: () => { this.previousScale = 0.96; this.burstOpacity = 0.3; } },
+        { duration: 220, event: () => {
+          this.previousScale = 1.19;
+          this.previousOpacity = 0;
+          this.itemOpacity = 1;
+          this.itemScaleX = 1.12;
+          this.itemScaleY = 0.96;
+          this.burstOpacity = 1;
+          this.burstTravel = 0.28;
+        } },
+        { duration: 170, event: () => { this.itemScaleX = 0.98; this.itemScaleY = 1.03; this.burstTravel = 0.65; } },
+        { duration: 520, event: () => {
+          this.itemScaleX = 1;
+          this.itemScaleY = 1;
+          this.burstTravel = 1;
+          this.burstOpacity = 0;
+        } }
+      ]);
+      return;
+    }
+    context.keyframeAnimateTo({ onFinish: finish }, [
+      { duration: 280, curve: Curve.EaseIn, event: () => { this.itemOpacity = 1; this.lift = 0; } },
+      { duration: 95, event: () => { this.itemScaleX = 1.1; this.itemScaleY = 0.88; this.burstOpacity = 1; } },
+      { duration: 150, event: () => { this.itemScaleX = 0.96; this.itemScaleY = 1.06; this.burstTravel = 0.38; } },
+      { duration: 510, event: () => {
+        this.itemScaleX = 1;
+        this.itemScaleY = 1;
+        this.burstTravel = 1;
+        this.burstOpacity = 0;
+      } }
+    ]);
+  }
+
+  private finishAnimation(): void {
+    clearTimeout(this.animationTimer);
+    this.animationTimer = -1;
+    this.activeAnimation = undefined;
+  }
+
+  private sparkAngle(index: number): number {
+    return (this.activeAnimation?.kind === 'place' ? -165 + index * 21 : index * 45) * Math.PI / 180;
+  }
+
+  @Builder
+  animationBurst(layer: RoomLayer) {
+    Stack({ alignContent: Alignment.Center }) {
+      if (this.activeAnimation?.kind === 'upgrade') {
+        Circle().width(56).height(56).fill(Color.Transparent).stroke(Theme.gold).strokeWidth(2)
+          .scale({ x: 0.2 + this.burstTravel, y: 0.2 + this.burstTravel })
+        Text('Level ' + this.activeAnimation?.level).fontFamily(Theme.headingFont).fontSize(13)
+          .fontColor(Color.White).backgroundColor(Theme.sage).borderRadius(12)
+          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+          .translate({ y: -14 - this.burstTravel * 27 })
+      }
+      ForEach(SPARKS, (index: number) => {
+        Text('✦').fontSize(9 + (index % 3) * 3).fontColor(index % 3 === 0 ? '#FFF4C3' : Theme.gold)
+          .translate({
+            x: Math.cos(this.sparkAngle(index)) * (14 + this.burstTravel * (32 + index % 3 * 8)),
+            y: Math.sin(this.sparkAngle(index)) * (14 + this.burstTravel * (32 + index % 3 * 8))
+          })
+      }, (index: number) => String(index))
+    }.width(60).height(60)
+      .position({ x: xPercent(layer.box.x + layer.box.w / 2),
+        y: yPercent(layer.box.y + layer.box.h * (this.activeAnimation?.kind === 'place' ? 0.8 : 0.48)) })
+      .translate({ x: -30, y: -30 })
+      .scale({ x: 1 / this.zoom, y: 1 / this.zoom }).opacity(this.burstOpacity)
+      .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
+  }
+
+  @Builder
+  previousArtwork(layer: RoomLayer) {
+    Image(this.api.media(layer.url)).objectFit(ImageFit.Fill)
+      .width(xPercent(layer.box.w)).height(yPercent(layer.box.h))
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
+      .scale({ x: this.previousScale, y: this.previousScale, centerY: '100%' })
+      .shadow({ radius: this.burstOpacity * 16, color: '#DDF2B544' })
+      .opacity(this.previousOpacity).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
   }
 
   @Builder
@@ -223,12 +408,19 @@ export struct CabinScene {
       .height('100%')
       .objectFit(ImageFit.Fill)
       .scale({
-        x: layer.id === 'mochi' ? (this.mochiPose === 1 ? 1.14 : (this.mochiPose === 2 ? 0.92 : 1)) : 1,
-        y: layer.id === 'mochi' ? (this.mochiPose === 1 ? 0.88 : (this.mochiPose === 2 ? 1.12 : 1)) : 1
+        x: this.activeAnimation?.id === layer.id ? this.itemScaleX :
+          (layer.id === 'mochi' ? (this.mochiPose === 1 ? 1.14 : (this.mochiPose === 2 ? 0.92 : 1)) : 1),
+        y: this.activeAnimation?.id === layer.id ? this.itemScaleY :
+          (layer.id === 'mochi' ? (this.mochiPose === 1 ? 0.88 : (this.mochiPose === 2 ? 1.12 : 1)) : 1),
+        centerY: '100%'
       })
-      .translate({ x: 0, y: layer.id === 'mochi' && this.mochiPose === 2 ? -7 : 0 })
-      .shadow({ radius: this.selected === layer.id ? 12 : 0, color: '#CCF2B544', offsetY: 1 })
-      .onComplete(() => this.onMediaLoad(layer.id))
+      .translate({ x: 0, y: this.activeAnimation?.id === layer.id
+        ? this.lift * layer.box.h * this.stageWidth() / WIDTH
+        : (layer.id === 'mochi' && this.mochiPose === 2 ? -7 : 0) })
+      .shadow({ radius: this.activeAnimation?.id === layer.id ? this.burstOpacity * 18 :
+        (this.selected === layer.id ? 12 : 0), color: '#CCF2B544', offsetY: 1 })
+      .opacity(this.activeAnimation?.id === layer.id ? this.itemOpacity : 1)
+      .onComplete(() => this.mediaLoaded(layer))
       .onError(() => this.onMediaError(layer.id))
   }
 
@@ -295,6 +487,9 @@ export struct CabinScene {
         .onError(() => this.onMediaError('room'))
         .onClick(() => { if (this.interactive) this.onSelect(''); })
       ForEach(cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
+        if (this.activeAnimation?.id === layer.id && this.activeAnimation.previous) {
+          this.previousArtwork(this.activeAnimation.previous)
+        }
         this.sprite(layer)
         if (layer.vinyl) {
           this.platter(layer.vinyl)
@@ -305,6 +500,10 @@ export struct CabinScene {
       }
       if (this.interactive) {
         this.lightSwitch()
+      }
+      if (this.activeAnimation && this.activeAnimation.kind !== 'focus') {
+        ForEach(this.layers.filter((layer: RoomLayer) => layer.id === this.activeAnimation?.id),
+          (layer: RoomLayer) => { this.animationBurst(layer) }, (layer: RoomLayer) => layer.id)
       }
       if (this.showUpgradeBadges) {
         ForEach(this.layers.filter((layer: RoomLayer) => layer.upgrade?.next?.ready &&
@@ -330,7 +529,7 @@ export struct CabinScene {
         .onActionStart(() => { this.startZoom = this.zoom; })
         .onActionUpdate((event: GestureEvent) => {
           if (this.interactive) {
-            this.zoom = Math.min(2.6, Math.max(1, this.startZoom * event.scale));
+            this.zoom = Math.min(MAX_ZOOM, Math.max(1, this.startZoom * event.scale));
             this.clampPan(this.moveX, this.moveY);
           }
         }),
