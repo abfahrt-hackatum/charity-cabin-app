@@ -1,6 +1,8 @@
+import { common } from '@kit.AbilityKit';
 import { accessibility } from '@kit.AccessibilityKit';
 import { http } from '@kit.NetworkKit';
 import { CollectResult, EmptyBody, RoomData, RoomLayer, UpgradeResult } from '../models/Donor';
+import { refreshCabinWallpaper } from '../platform/CabinWallpaper';
 import { ApiClient } from '../services/ApiClient';
 import { CabinAnimation, CabinScene } from '../ui/CabinScene';
 import { ActionButton, GlimmerBalance } from '../ui/Controls';
@@ -12,6 +14,7 @@ import { ActionState } from '../viewmodels/ActionState';
 export struct Cabin {
   @Require @Param api: ApiClient;
   @Param revision: number = 0;
+  @Param wallpaperOwner: string = '';
   @Param returnNote: string = '';
   @Param returnAnimation: CabinAnimation | undefined = undefined;
   @Event onNavigate: (route: string, parameter: string) => void = (_: string, __: string) => {};
@@ -50,11 +53,17 @@ export struct Cabin {
     void this.load();
   }
 
+  private setRoom(room: RoomData): void {
+    this.data = room;
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    void refreshCabinWallpaper(context, this.api, this.wallpaperOwner, room.layers);
+  }
+
   private async load(): Promise<void> {
     await this.state.run(async () => {
       const data = await this.api.get<RoomData>('/room');
       this.sceneAnimation = this.returnAnimation;
-      this.data = data;
+      this.setRoom(data);
       this.showNotice(this.returnNote);
     }, this.onSessionExpired);
   }
@@ -110,7 +119,7 @@ export struct Cabin {
       const room = await this.api.get<RoomData>('/room');
       this.selected = undefined;
       this.sceneAnimation = { id: result.upgraded, kind: 'upgrade', previous: previous, level: result.level };
-      this.data = room;
+      this.setRoom(room);
       this.showNotice(result.name + ' reached level ' + result.level + '.');
     }, this.onSessionExpired);
   }

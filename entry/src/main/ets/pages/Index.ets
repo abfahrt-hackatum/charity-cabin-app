@@ -1,4 +1,4 @@
-import { common } from '@kit.AbilityKit';
+import { ApplicationStateChangeCallback, common } from '@kit.AbilityKit';
 import { Cabin } from '../screens/Cabin';
 import { Impact } from '../screens/Impact';
 import { Onboarding } from '../screens/Onboarding';
@@ -8,6 +8,8 @@ import { OfferPreview, Shop } from '../screens/Shop';
 import { SignIn } from '../screens/SignIn';
 import { Studio } from '../screens/Studio';
 import { Vinyl } from '../screens/Vinyl';
+import { Wallpaper } from '../screens/Wallpaper';
+import { disableWallpaperSync } from '../platform/CabinWallpaper';
 import { ApiError, errorMessage } from '../services/ApiClient';
 import { CabinAnimation } from '../ui/CabinScene';
 import { Feedback } from '../ui/Controls';
@@ -22,17 +24,40 @@ struct Index {
   @Local private revision: number = 0;
   @Local private cabinNote: string = '';
   @Local private cabinAnimation?: CabinAnimation;
+  private appState: ApplicationStateChangeCallback = {
+    onApplicationForeground: () => {
+      if (this.session.user?.onboarded && this.session.user.role === 'donor' && this.stack.size() === 0) {
+        this.cabinNote = '';
+        this.cabinAnimation = undefined;
+        this.revision++;
+      }
+    },
+    onApplicationBackground: () => {}
+  };
 
   aboutToAppear(): void {
     const fonts = this.getUIContext().getFont();
     fonts.registerFont({ familyName: Theme.headingFont, familySrc: $rawfile('fredoka-600.ttf') });
     fonts.registerFont({ familyName: Theme.bodyFont, familySrc: $rawfile('nunito-400.ttf') });
     fonts.registerFont({ familyName: Theme.boldFont, familySrc: $rawfile('nunito-700.ttf') });
+    this.context().getApplicationContext().on('applicationStateChange', this.appState);
     this.restore();
   }
 
+  aboutToDisappear(): void {
+    this.context().getApplicationContext().off('applicationStateChange', this.appState);
+  }
+
+  private context(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  private wallpaperOwner(): string {
+    return this.session.user ? this.session.api.address() + '|' + this.session.user.id : '';
+  }
+
   private restore(): void {
-    void this.session.open(this.getUIContext().getHostContext() as common.UIAbilityContext);
+    void this.session.open(this.context());
   }
 
   private navigate(path: string, parameter: string = ''): void {
@@ -56,6 +81,7 @@ struct Index {
   private async signOut(): Promise<void> {
     await this.session.signOut();
     if (!this.session.user) {
+      void disableWallpaperSync(this.context()).catch(() => {});
       this.stack.clear();
     }
   }
@@ -98,9 +124,12 @@ struct Index {
           onPostcard: () => this.navigate('postcard'), onSessionExpired: () => this.expire() })
       } else if (route === 'postcard') {
         Postcard({ api: this.session.api, onBack: () => this.back(), onSessionExpired: () => this.expire() })
+      } else if (route === 'wallpaper') {
+        Wallpaper({ api: this.session.api, owner: this.wallpaperOwner(), onBack: () => this.back(),
+          onSessionExpired: () => this.expire() })
       } else if (route === 'settings') {
         Settings({ api: this.session.api, accountNote: this.session.notice, signingOut: this.session.busy,
-          onBack: () => this.back(), onSignOut: () => { void this.signOut(); },
+          onWallpaper: () => this.navigate('wallpaper'), onBack: () => this.back(), onSignOut: () => { void this.signOut(); },
           onSessionExpired: () => this.expire() })
       }
     }.hideTitleBar(true).backgroundColor(Theme.cream)
@@ -114,7 +143,7 @@ struct Index {
           onSignOut: () => { void this.signOut(); }, onSessionExpired: () => this.expire() })
       } else if (this.session.user?.onboarded) {
         Navigation(this.stack) {
-          Cabin({ api: this.session.api, revision: this.revision,
+          Cabin({ api: this.session.api, revision: this.revision, wallpaperOwner: this.wallpaperOwner(),
             returnNote: this.cabinNote, returnAnimation: this.cabinAnimation, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
             onSessionExpired: () => this.expire() })
         }.hideTitleBar(true).mode(NavigationMode.Stack).navDestination(this.destination)

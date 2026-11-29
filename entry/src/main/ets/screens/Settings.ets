@@ -15,6 +15,7 @@ export struct Settings {
   @Require @Param api: ApiClient;
   @Param accountNote: string = '';
   @Param signingOut: boolean = false;
+  @Event onWallpaper: () => void = () => {};
   @Event onBack: () => void = () => {};
   @Event onSignOut: () => void = () => {};
   @Event onSessionExpired: () => void = () => {};
@@ -157,6 +158,8 @@ export struct Settings {
       PageHeader({ label: 'Settings', onBack: () => this.onBack() })
       Scroll() {
         Column({ space: 14 }) {
+          ActionButton({ label: 'Cabin wallpaper', testId: 'cabin-wallpaper', secondary: true,
+            onAction: () => this.onWallpaper() })
           Feedback({ busy: this.state.busy || this.signingOut, error: this.state.error,
             notice: this.state.notice || this.accountNote })
           if (this.data) {

@@ -6,8 +6,8 @@ import { ApiClient } from '../services/ApiClient';
 import { Theme } from './Theme';
 import { CabinLight } from './CabinLight';
 
-const WIDTH: number = 1798;
-const HEIGHT: number = 1876;
+export const CABIN_WIDTH: number = 1798;
+export const CABIN_HEIGHT: number = 1876;
 const MAX_ZOOM: number = 2.6;
 const SPARKS: number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -42,11 +42,11 @@ export function cabinLayers(layers: RoomLayer[], preview?: RoomLayer): RoomLayer
 }
 
 export function xPercent(px: number): string {
-  return (px * 100 / WIDTH) + '%';
+  return (px * 100 / CABIN_WIDTH) + '%';
 }
 
 export function yPercent(px: number): string {
-  return (px * 100 / HEIGHT) + '%';
+  return (px * 100 / CABIN_HEIGHT) + '%';
 }
 
 @ComponentV2
@@ -202,7 +202,7 @@ export struct CabinScene {
   }
 
   private stageWidth(): number {
-    return Math.min(this.viewportWidth, this.viewportHeight * WIDTH / HEIGHT);
+    return Math.min(this.viewportWidth, this.viewportHeight * CABIN_WIDTH / CABIN_HEIGHT);
   }
 
   private updatePan(event: GestureEvent): void {
@@ -214,7 +214,7 @@ export struct CabinScene {
   private clampPan(x: number, y: number): void {
     const stageWidth = this.stageWidth();
     const maxX = Math.max(0, (stageWidth * this.zoom - this.viewportWidth) / 2);
-    const maxY = Math.max(0, (stageWidth * HEIGHT / WIDTH * this.zoom - this.viewportHeight) / 2);
+    const maxY = Math.max(0, (stageWidth * CABIN_HEIGHT / CABIN_WIDTH * this.zoom - this.viewportHeight) / 2);
     this.moveX = Math.min(maxX, Math.max(-maxX, x));
     this.moveY = Math.min(maxY, Math.max(-maxY, y));
   }
@@ -281,13 +281,13 @@ export struct CabinScene {
 
   private focusOn(box: Box): void {
     const stageWidth = this.stageWidth();
-    const stageHeight = stageWidth * HEIGHT / WIDTH;
-    const itemWidth = box.w * stageWidth / WIDTH;
-    const itemHeight = box.h * stageHeight / HEIGHT;
+    const stageHeight = stageWidth * CABIN_HEIGHT / CABIN_WIDTH;
+    const itemWidth = box.w * stageWidth / CABIN_WIDTH;
+    const itemHeight = box.h * stageHeight / CABIN_HEIGHT;
     const focusZoom = Math.min(this.viewportWidth / (3 * itemWidth), this.viewportHeight / (3 * itemHeight));
     this.zoom = Math.min(MAX_ZOOM, Math.max(this.initialZoom, focusZoom));
-    this.clampPan((WIDTH / 2 - box.x - box.w / 2) * stageWidth / WIDTH * this.zoom,
-      (HEIGHT / 2 - box.y - box.h / 2) * stageHeight / HEIGHT * this.zoom);
+    this.clampPan((CABIN_WIDTH / 2 - box.x - box.w / 2) * stageWidth / CABIN_WIDTH * this.zoom,
+      (CABIN_HEIGHT / 2 - box.y - box.h / 2) * stageHeight / CABIN_HEIGHT * this.zoom);
   }
 
   private celebrate(animation: CabinAnimation): void {
@@ -415,7 +415,7 @@ export struct CabinScene {
         centerY: '100%'
       })
       .translate({ x: 0, y: this.activeAnimation?.id === layer.id
-        ? this.lift * layer.box.h * this.stageWidth() / WIDTH
+        ? this.lift * layer.box.h * this.stageWidth() / CABIN_WIDTH
         : (layer.id === 'mochi' && this.mochiPose === 2 ? -7 : 0) })
       .shadow({ radius: this.activeAnimation?.id === layer.id ? this.burstOpacity * 18 :
         (this.selected === layer.id ? 12 : 0), color: '#CCF2B544', offsetY: 1 })
@@ -520,7 +520,7 @@ export struct CabinScene {
       }
     }
     .width(this.fullscreen ? this.stageWidth() : '100%')
-    .height(this.fullscreen ? this.stageWidth() * HEIGHT / WIDTH : '100%')
+    .height(this.fullscreen ? this.stageWidth() * CABIN_HEIGHT / CABIN_WIDTH : '100%')
     .scale({ x: this.zoom, y: this.zoom })
     .translate({ x: this.moveX, y: this.moveY })
     .parallelGesture(GestureGroup(GestureMode.Parallel,
@@ -561,7 +561,7 @@ export struct CabinScene {
     } else {
       Stack({ alignContent: Alignment.Center }) {
         this.roomArtwork()
-      }.width('100%').aspectRatio(WIDTH / HEIGHT).clip(true)
+      }.width('100%').aspectRatio(CABIN_WIDTH / CABIN_HEIGHT).clip(true)
         .onAreaChange((_previous: Area, current: Area) => this.onViewportChange(current))
     }
   }
