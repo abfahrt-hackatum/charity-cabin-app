@@ -26,6 +26,12 @@ struct Index {
   @Local private foreground: boolean = true;
   @Local private cabinNote: string = '';
   @Local private cabinAnimation?: CabinAnimation;
+  private onboardingBack: () => boolean = () => false;
+
+  onBackPress(): boolean {
+    return this.onboardingBack();
+  }
+
   private appState: ApplicationStateChangeCallback = {
     onApplicationForeground: () => {
       this.foreground = true;
@@ -102,7 +108,7 @@ struct Index {
   private async completeOnboarding(): Promise<void> {
     try {
       await this.session.refresh();
-      this.cabinNote = 'Welcome to your cabin. Your first Glimmers are ready!';
+      this.cabinNote = 'Welcome! Mochi just moved in. Collect your first glimmers below.';
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         this.expire();
@@ -161,7 +167,7 @@ struct Index {
           Feedback({ notice: this.session.notice })
         }
         Onboarding({ api: this.session.api, onCompleted: () => { void this.completeOnboarding(); },
-          onSignOut: () => { void this.signOut(); }, onSessionExpired: () => this.expire() })
+          onBackHandler: (handler: () => boolean) => { this.onboardingBack = handler; }, onSessionExpired: () => this.expire() })
       } else {
         SignIn({ session: this.session, onRetry: () => this.restore() })
       }

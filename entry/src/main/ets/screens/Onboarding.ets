@@ -1,10 +1,12 @@
 import { common } from '@kit.AbilityKit';
 import { http } from '@kit.NetworkKit';
-import { Cause, CheckoutStatus, GivingBody, GivingResult, MatchNgo, OnboardingData } from '../models/Donor';
+import { CheckoutStatus, GivingBody, GivingResult, MatchNgo, OnboardingData } from '../models/Donor';
 import { openCheckout } from '../platform/ExternalLink';
 import { ApiClient } from '../services/ApiClient';
-import { ActionButton, Feedback, Field, PageHeader, SectionTitle } from '../ui/Controls';
-import { AllocationSliders, NgoMark } from '../ui/GivingControls';
+import { ActionButton, Feedback, SectionTitle } from '../ui/Controls';
+import { AllocationSliders } from '../ui/GivingControls';
+import { CauseChoices, MatchChoices } from '../ui/OnboardingChoices';
+import { OnboardingAmount } from '../ui/OnboardingAmount';
 import { Theme } from '../ui/Theme';
 import { ActionState } from '../viewmodels/ActionState';
 import { equalSplit, findMatches, SplitEditor } from '../viewmodels/GivingSplit';
@@ -15,7 +17,7 @@ const STEPS: string[] = ['Causes', 'Organisations', 'Split', 'Monthly gift'];
 export struct Onboarding {
   @Require @Param api: ApiClient;
   @Event onCompleted: () => void = () => {};
-  @Event onSignOut: () => void = () => {};
+  @Event onBackHandler: (handler: () => boolean) => void = () => {};
   @Event onSessionExpired: () => void = () => {};
   @Local private data?: OnboardingData = undefined;
   @Local private state: ActionState = new ActionState();
@@ -24,13 +26,24 @@ export struct Onboarding {
   @Local private causes: string[] = [];
   @Local private offered: string[] = [];
   @Local private selected: string[] = [];
-  @Local private extra: boolean = false;
-  @Local private amount: string = '20';
+  private scroller: Scroller = new Scroller();
+  @Local private amount: string = '10';
   @Local private confirmDemo: boolean = false;
+  @Local private paid: boolean = false;
   @Local private checkoutUrl: string = '';
 
   aboutToAppear(): void {
+    this.onBackHandler((): boolean => {
+      if (this.state.busy) return true;
+      if (this.step === 0) return false;
+      this.back();
+      return true;
+    });
     void this.load();
+  }
+
+  aboutToDisappear(): void {
+    this.onBackHandler((): boolean => false);
   }
 
   private async load(): Promise<void> {
@@ -47,11 +60,12 @@ export struct Onboarding {
     if (this.step === 0 && this.data) {
       this.offered = findMatches(this.causes, this.data.categories, this.data.ngos);
       this.selected = [...this.offered];
-      this.extra = false;
+
     } else if (this.step === 1) {
-      this.split.reset(equalSplit(this.selected));
+      this.split.reset(equalSplit(this.offered.filter((id: string) => this.selected.includes(id))));
     }
     this.state.error = '';
+    this.scroller.scrollEdge(Edge.Top);
     this.step++;
   }
 
@@ -59,9 +73,9 @@ export struct Onboarding {
     if (this.confirmDemo) {
       this.confirmDemo = false;
     } else if (this.step > 0) {
+      if (this.step < 3) this.scroller.scrollEdge(Edge.Top);
+      this.checkoutUrl = '';
       this.step--;
-    } else {
-      this.onSignOut();
     }
     this.state.error = '';
   }
@@ -79,6 +93,12 @@ export struct Onboarding {
         this.checkoutUrl = result.checkoutUrl;
         await this.visitCheckout();
       } else if (result.started) {
+        if (this.confirmDemo) {
+          this.paid = true;
+          await new Promise<void>((resolve: () => void) => { setTimeout(resolve, 450); });
+          this.confirmDemo = false;
+          this.paid = false;
+        }
         this.onCompleted();
       }
     }, this.onSessionExpired);
@@ -95,6 +115,7 @@ export struct Onboarding {
       if (result.status === 'completed') {
         this.onCompleted();
       } else {
+        if (result.status !== 'pending') this.checkoutUrl = '';
         this.state.notice = result.status === 'expired' ? 'Checkout expired. Start a new payment.' :
           (result.status === 'pending' ? 'Checkout is still pending.' : 'No active checkout.');
       }
@@ -102,125 +123,91 @@ export struct Onboarding {
   }
 
   @Builder
-  orgRow(org: MatchNgo) {
-    Row({ space: 12 }) {
-      NgoMark({ label: org.shortName, color: org.color, url: this.api.media(org.logoUrl) })
-      Column({ space: 4 }) {
-        Text(org.shortName).fontFamily(Theme.headingFont).fontSize(19).fontColor(Theme.cocoa)
-        Text(org.tagline).fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted)
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Text(this.selected.includes(org.id) ? '✓' : '+')
-        .fontSize(24).fontFamily(Theme.boldFont).fontColor(Theme.clay)
-    }.width('100%').constraintSize({ minHeight: 60 }).padding(12)
-      .backgroundColor(this.selected.includes(org.id) ? Theme.sageTint : Theme.paper)
-      .border({ width: 1, color: this.selected.includes(org.id) ? Theme.sage : Theme.border })
-      .borderRadius(15)
-      .id('onboarding-org-' + org.id)
-      .accessibilityText(org.shortName + (this.selected.includes(org.id) ? ', selected' : ', add'))
-      .onClick(() => {
-        if (this.selected.length < 12 || this.selected.includes(org.id)) {
-          this.selected = this.toggle(this.selected, org.id);
-        }
-      })
-  }
-
-  @Builder
   body(data: OnboardingData) {
     if (this.step === 0) {
-      SectionTitle({ title: 'What do you care about?', description: 'Choose at least one cause to find your matches.' })
-      ForEach(data.categories, (item: Cause) => {
-        Button(item.name, { type: ButtonType.Normal })
-          .id('cause-' + item.id).width('100%').constraintSize({ minHeight: 50 })
-          .borderRadius(16).fontFamily(Theme.headingFont).fontSize(19).fontColor(Theme.cocoa)
-          .backgroundColor(this.causes.includes(item.id) ? Theme.sageTint : Theme.paper)
-          .border({ width: 1, color: this.causes.includes(item.id) ? Theme.sage : Theme.border })
-          .accessibilityText(item.name + (this.causes.includes(item.id) ? ', selected' : ''))
-          .onClick(() => { this.causes = this.toggle(this.causes, item.id); })
-      }, (item: Cause) => item.id)
-      ActionButton({ label: 'Find my matches', active: this.causes.length > 0, testId: 'find-matches',
-        onAction: () => this.next() })
+      CauseChoices({ categories: data.categories, selectedIds: this.causes,
+        onToggle: (id: string) => { this.causes = this.toggle(this.causes, id); } })
     } else if (this.step === 1) {
-      SectionTitle({ title: 'Your matches', description: 'Keep the organisations you want to support.' })
-      ForEach(this.offered, (id: string) => {
-        ForEach(data.ngos.filter((org: MatchNgo) => org.id === id), (org: MatchNgo) => {
-          this.orgRow(org)
-        }, (org: MatchNgo) => org.id)
-      }, (id: string) => id)
-      if (this.extra) {
-        ForEach(data.ngos.filter((org: MatchNgo) => this.causes.includes(org.categoryId) && !this.offered.includes(org.id)),
-          (org: MatchNgo) => { this.orgRow(org) }, (org: MatchNgo) => org.id)
-      } else {
-        ActionButton({ label: 'More for your causes', secondary: true, onAction: () => { this.extra = true; } })
-      }
-      ActionButton({ label: 'Set my split', active: this.selected.length > 0, testId: 'set-split',
-        onAction: () => this.next() })
+      MatchChoices({ api: this.api, categories: data.categories, orgs: data.ngos, causeIds: this.causes,
+        offeredIds: this.offered, selectedIds: this.selected,
+        onToggle: (id: string) => {
+          if (this.selected.includes(id) || this.selected.length < 12) this.selected = this.toggle(this.selected, id);
+        },
+        onAdd: (id: string) => {
+          if (this.selected.length < 12 && !this.offered.includes(id)) {
+            this.offered = [...this.offered, id];
+            this.selected = [...this.selected, id];
+          }
+        } })
     } else if (this.step === 2) {
-      SectionTitle({ title: 'Share your 100%', description: 'Move a slider to choose each organisation’s share.' })
+      SectionTitle({ title: 'Share your 100%', description: this.selected.length > 1 ?
+        'Drag a slider and the others adjust, so it always adds up to 100%.' :
+        'All of your donation goes to ' + (data.ngos.find((org: MatchNgo) => org.id === this.selected[0])?.shortName ?? '') + '.' })
       AllocationSliders({ orgs: data.ngos, split: this.split, api: this.api })
-      ActionButton({ label: 'Choose monthly gift', testId: 'choose-gift', onAction: () => this.next() })
-    } else if (this.confirmDemo) {
-      SectionTitle({ title: 'Confirm your demo gift', description: 'The €' + this.amount + ' monthly gift is simulated.' })
-      ActionButton({ label: 'Start demo giving', testId: 'confirm-demo-gift', active: !this.state.busy,
-        onAction: () => { void this.submit('demo'); } })
-      ActionButton({ label: 'Change amount', secondary: true, onAction: () => { this.confirmDemo = false; } })
-    } else {
-      SectionTitle({ title: 'How much each month?', description: 'Your first gift comes with a welcome bundle of Glimmers.' })
-      Row({ space: 8 }) {
-        ForEach([10, 20, 50, 150], (amount: number) => {
-          Button('€' + amount).height(44).layoutWeight(1)
-            .fontFamily(Theme.boldFont).fontColor(this.amount === String(amount) ? Color.White : Theme.cocoa)
-            .backgroundColor(this.amount === String(amount) ? Theme.clay : Theme.paper)
-            .border({ width: 1, color: Theme.border }).onClick(() => { this.amount = String(amount); })
-        }, (amount: number) => String(amount))
-      }.width('100%')
-      Field({ label: 'Monthly amount in euros', value: this.amount, type: InputType.Number,
-        testId: 'monthly-amount', maxLength: 4, onEdit: (value: string) => { this.amount = value; } })
-      if (data.payments.skippable) {
-        ActionButton({ label: 'Continue to demo payment', testId: 'demo-gift', active: !this.state.busy,
-          onAction: () => {
-            if (Number(this.amount) >= 1 && Number(this.amount) <= 1000) {
-              this.confirmDemo = true;
-            } else {
-              this.state.error = 'Choose a monthly amount between €1 and €1,000.';
-            }
-          } })
-      }
-      if (data.payments.enabled) {
-        ActionButton({ label: this.checkoutUrl ? 'Reopen Stripe checkout' : 'Continue to Stripe',
-          active: !this.state.busy, secondary: data.payments.skippable, onAction: () => {
-            if (this.checkoutUrl) {
-              void this.state.run(async () => { await this.visitCheckout(); }, this.onSessionExpired);
-            } else {
-              void this.submit('checkout');
-            }
-          } })
-        ActionButton({ label: 'Check payment status', secondary: true, active: !this.state.busy,
-          onAction: () => { void this.paymentStatus(); } })
-      }
     }
   }
 
-  build() {
-    Column() {
-      PageHeader({ label: 'Set up your cabin', onBack: () => this.back() })
-      Scroll() {
-        Column({ space: 12 }) {
-          Row({ space: 8 }) {
-            ForEach(STEPS, (_: string, index: number) => {
-              Blank().height(6).layoutWeight(1).borderRadius(5)
-                .color(index <= this.step ? Theme.clay : Theme.border)
-            }, (label: string) => label)
-            Text((this.step + 1) + ' of ' + STEPS.length).fontFamily(Theme.boldFont).fontColor(Theme.muted)
-          }.width('100%').margin({ bottom: 3 }).id('onboarding-step')
-          Feedback({ busy: this.state.busy, error: this.state.error, notice: this.state.notice })
-          if (this.data) {
-            this.body(this.data)
-          } else if (this.state.error) {
-            ActionButton({ label: 'Try again', onAction: () => { void this.load(); } })
+  @Builder
+  amountStep(data: OnboardingData) {
+      OnboardingAmount({ amount: this.amount, orgs: data.ngos, allocations: this.split.values, payments: data.payments,
+        showDemo: this.confirmDemo, paid: this.paid, busy: this.state.busy, pendingCheckout: this.checkoutUrl.length > 0, error: this.state.error,
+        onAmountChange: (value: string) => { if (this.amount !== value) this.checkoutUrl = ''; this.amount = value; },
+        onDemoChange: (show: boolean) => { this.confirmDemo = show; },
+        onConfirmDemo: () => { void this.submit('demo'); },
+        onStripe: () => {
+          if (this.checkoutUrl) {
+            void this.state.run(async () => { await this.visitCheckout(); }, this.onSessionExpired);
+          } else {
+            void this.submit('checkout');
           }
-        }.width('100%').constraintSize({ maxWidth: 560 }).alignItems(HorizontalAlign.Start)
-          .padding({ left: 18, right: 18, top: 12, bottom: 24 })
-      }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+        }, onPaymentStatus: () => { void this.paymentStatus(); } })
+  }
+
+  build() {
+    Column({ space: 12 }) {
+      Row({ space: 8 }) {
+        if (this.step === 0) {
+          Image($rawfile('cabin-mark.svg')).width(36).height(36).accessibilityText('Charity Cabin')
+        } else {
+          Button('‹').width(40).height(40).fontSize(30).fontColor(Theme.cocoa).backgroundColor(Color.Transparent)
+            .accessibilityText('Back').enabled(!this.state.busy).onClick(() => this.back())
+        }
+        ForEach(STEPS, (_: string, index: number) => {
+          Blank().height(10).layoutWeight(1).borderRadius(6).color(index <= this.step ? Theme.clay : Theme.sand)
+        }, (label: string) => label)
+        Text((this.step + 1) + ' / ' + STEPS.length).fontFamily(Theme.headingFont).fontColor(Theme.muted)
+      }.width('100%').padding({ left: 20, right: 20, top: 18 }).id('onboarding-step')
+      if (this.step === 3 && this.data) {
+        Feedback({ error: this.confirmDemo ? '' : this.state.error, notice: this.state.notice })
+        Column() {
+          this.amountStep(this.data)
+        }.width('100%').layoutWeight(1)
+      } else {
+        Scroll(this.scroller) {
+          Column({ space: 14 }) {
+            Feedback({ busy: this.state.busy, error: this.state.error, notice: this.state.notice })
+            if (this.data) {
+              this.body(this.data)
+            } else if (this.state.error) {
+              ActionButton({ label: 'Try again', onAction: () => { void this.load(); } })
+            }
+          }.width('100%').constraintSize({ maxWidth: 560 }).alignItems(HorizontalAlign.Start)
+            .padding({ left: 22, right: 22, top: 10, bottom: 12 })
+        }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+      }
+      if (this.data && this.step < 3) {
+        Column({ space: 8 }) {
+          if (this.step < 2) {
+            Text(this.step === 1 ? this.selected.length + ' of ' + this.offered.length + ' selected' :
+              (this.causes.length ? this.causes.length + (this.causes.length === 1 ? ' cause selected' : ' causes selected') :
+              'Pick at least one cause')).fontFamily(Theme.boldFont).fontColor(Theme.muted)
+          }
+          ActionButton({ label: ['Find my NGOs', 'Split my donation', 'Continue'][this.step],
+            testId: ['find-matches', 'set-split', 'choose-gift'][this.step],
+            active: this.step === 0 ? this.causes.length > 0 : this.selected.length > 0,
+            onAction: () => this.next() })
+        }.width('100%').constraintSize({ maxWidth: 560 }).padding({ left: 22, right: 22, bottom: 20 })
+      }
     }.width('100%').height('100%').backgroundColor(Theme.cream)
   }
 }

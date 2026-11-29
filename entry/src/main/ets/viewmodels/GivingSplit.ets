@@ -31,13 +31,21 @@ export class SplitEditor {
   @Trace values: Allocation[] = [];
   private held: string[] = [];
 
+  private dragId: string = '';
+  private dragStart: Allocation[] = [];
+
   reset(values: Allocation[]): void {
     this.values = values;
     this.held = [];
+    this.dragId = '';
   }
 
   adjust(id: string, value: number, done: boolean): void {
-    const next = this.values.map((entry: Allocation): Allocation => ({ ngoId: entry.ngoId, percent: entry.percent }));
+    if (this.dragId !== id) {
+      this.dragId = id;
+      this.dragStart = this.values;
+    }
+    const next = this.dragStart.map((entry: Allocation): Allocation => ({ ngoId: entry.ngoId, percent: entry.percent }));
     const target = next.find((entry: Allocation) => entry.ngoId === id);
     if (!target || next.length <= 1) {
       return;
@@ -72,7 +80,8 @@ export class SplitEditor {
     }
     this.values = next;
     if (done) {
-      this.held = [...held, id];
+      this.held = [...this.held.filter((key: string) => key !== id), id];
+      this.dragId = '';
     }
   }
 }
