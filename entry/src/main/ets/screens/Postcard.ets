@@ -1,5 +1,5 @@
 import { PostcardData, PostcardNgo } from '../models/Donor';
-import { copyPostcardSummary, savePostcard } from '../platform/PostcardExport';
+import { savePostcard, sharePostcard } from '../platform/PostcardExport';
 import { ApiClient } from '../services/ApiClient';
 import { CabinScene } from '../ui/CabinScene';
 import { ActionButton, Feedback, PageHeader } from '../ui/Controls';
@@ -42,12 +42,12 @@ export struct Postcard {
     }, this.onSessionExpired);
   }
 
-  private async copy(data: PostcardData): Promise<void> {
+  private async share(): Promise<void> {
+    if (!this.ready()) {
+      return;
+    }
     await this.state.run(async () => {
-      const names = data.stats.ngos.map((org: PostcardNgo) => org.name).join(', ');
-      await copyPostcardSummary('My Charity Cabin has grown with ' + euros(data.stats.totalCents) + ' in monthly gifts.' +
-        (names ? ' Supporting ' + names + '.' : ''));
-      this.state.notice = 'Impact summary copied.';
+      await sharePostcard(this.getUIContext(), POSTCARD_ID);
     }, this.onSessionExpired);
   }
 
@@ -92,13 +92,13 @@ export struct Postcard {
             Text('Your postcard includes your name, cabin, giving total and organisations.')
               .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted).textAlign(TextAlign.Center)
             if (this.missing.length) {
-              Text('Some cabin art could not load. Copy the summary or reopen the postcard to try again.')
+              Text('Some cabin art could not load. Reopen the postcard to try again.')
                 .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.clay)
             }
-            ActionButton({ label: 'Save postcard', testId: 'save-postcard', active: !this.state.busy && this.ready(),
+            ActionButton({ label: 'Share postcard', testId: 'share-postcard', active: !this.state.busy && this.ready(),
+              onAction: () => { void this.share(); } })
+            ActionButton({ label: 'Save postcard', testId: 'save-postcard', active: !this.state.busy && this.ready(), secondary: true,
               onAction: () => { void this.save(); } })
-            ActionButton({ label: 'Copy impact summary', testId: 'copy-postcard', active: !this.state.busy,
-              secondary: true, onAction: () => { if (this.data) void this.copy(this.data); } })
           } else if (this.state.error) {
             ActionButton({ label: 'Try again', secondary: true, onAction: () => { void this.load(); } })
           }
