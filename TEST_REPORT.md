@@ -2,7 +2,7 @@
 
 Recorded 2026-11-28 and 2026-11-29 against local synthetic data. Results apply to the independent repositories and versions listed below. A test was marked verified only when the listed acceptance behavior was observed.
 
-## Source and environment
+## Donor and postcard baseline
 
 | Item | Validated value |
 | --- | --- |
@@ -91,7 +91,7 @@ All mutations used the isolated development database. There were no real donatio
 
 The local `dist/charity-cabin-rehearsal.mp4` is a captioned edit of live emulator capture from the preceding release HAP and two comparison stills. It was decoded and visually checked at representative frames. It runs for 43.47 seconds at 1280×960, with H.264 video and no audio. SHA-256 `ca646d0d9a4520ace170d754b875f7a34b5a3916844454de134791ba3a525309`.
 
-## Native artifact record
+## Postcard build artifacts
 
 | Field | Value |
 | --- | --- |
@@ -111,7 +111,7 @@ The local `dist/charity-cabin-rehearsal.mp4` is a captioned edit of live emulato
 - **Handset verification** Huawei CLI `verify-app` confirmed the code signature. Containerized HDC installed the exact artifact over USB on HarmonyOS 7/API 26. `aa start -b org.charitycabin.app -a EntryAbility -m entry` succeeded, the signed-in app opened Impact and Huawei System Share. The owner confirmed the share action worked.
 - **Handset profile** The device-bound Huawei debug profile expires December 12, 2026 at 23:33 UTC. This local HAP embeds the debug profile and is for the registered handset. The Oniro HAP remains the emulator artifact.
 
-## Widget and notification (2026-11-29)
+## Widget and reminder build · 29 November 2026
 
 | Check | Result | Evidence/notes |
 | --- | --- | --- |
@@ -143,4 +143,4 @@ The local `dist/charity-cabin-rehearsal.mp4` is a captioned edit of live emulato
 - Stripe test secrets and a compatible Stripe webhook environment were not available; live/hosted checkout was intentionally not exercised.
 - The participant must record and attach the official demo. [Recording instructions](DEMO.md)
 - The platform offline SDK profile is locally accepted but expired; confirm the organizer's artifact-signing expectations and use an appropriate current signing identity for the submitted package if needed.
-- The deployed base exists on the remote branch. The tested reward count commit is local. Public access to both repositories, the native branch and submission of the links still require the owner.
+- Confirm public access to both tested revisions before sharing the submission links. The backend checkout alone cannot identify the exact deployed Worker revision.

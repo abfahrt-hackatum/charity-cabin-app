@@ -1,138 +1,97 @@
 # Charity Cabin for OpenHarmony and Oniro
 
-Charity Cabin turns recurring gifts into a small, growing cabin. Donors can see how their monthly support is split between causes, collect Glimmers and add NGO-linked furnishings. The native app prioritizes the donor's cabin and its connected Shop and Impact journeys; the existing NGO Studio remains available as an optional route.
+Charity Cabin gives recurring donors a personal way to see their support grow. Choose the causes you care about, see where each monthly gift goes, and collect Glimmers to furnish a cabin. The app is for people who want to see what small, regular gifts add up to.
 
-The native app brings the existing SvelteKit product to an OpenHarmony phone. The lead hackaTUM 2026 Huawei Challenge theme is **Unification**: the same account and cabin work across web and native, and an Impact postcard can leave the app through the HarmonyOS share sheet or the system file picker.
+Our hackaTUM 2026 Huawei Challenge theme is **Unification**. The web app and native client share one account, one cabin and one giving record. The native app brings the cabin outside the app with a shareable Impact postcard, a home-screen widget, and opt-in reminders that open the cabin. [Hackathon brief](HACKATHON_BRIEF.md)
 
 ## Screenshots
 
-These are captures from the running web app and Oniro emulator, using synthetic demo accounts.
+These screenshots come from the running app with synthetic demo data. The full test record links to web comparisons and additional device captures. [Verification report](TEST_REPORT.md)
 
-| Native cabin | Cabin at night | Impact postcard |
-| --- | --- | --- |
-| ![Native Charity Cabin room](evidence/native/cabin-rebased-day.jpg) | ![Native cabin with fireplace glow](evidence/native/cabin-rebased-night.jpg) | ![Native postcard preview](evidence/native/postcard.jpg) |
-
-![Native room after collecting 25 Glimmers from the live backend](evidence/native/cabin-after-collect.jpg)
-
-| Zoomed and panned cabin | Cabin item details |
+| Cabin by day | Cabin with the lights off |
 | --- | --- |
-| ![Native cabin zoom and pan](evidence/native/cabin-zoom-pan.jpg) | ![Native bookshelf details](evidence/native/cabin-item-detail.jpg) |
+| ![Native donor cabin in daylight](evidence/native/cabin-rebased-day.jpg) | ![Native cabin at night with the fireplace glowing](evidence/native/cabin-rebased-night.jpg) |
 
-| Ready cabin upgrade | Cabin restored to the demo baseline |
+| Impact postcard | Cabin widget on Oniro |
 | --- | --- |
-| ![Fireplace upgraded to level three](evidence/native/cabin-fireplace-upgraded.jpg) | ![Seeded donor cabin after restoring its baseline](evidence/native/cabin.jpg) |
+| ![Postcard preview with native Share and Save actions](evidence/native/postcard-share-actions.jpg) | ![Donor cabin in an Oniro home-screen widget](evidence/native/widget-oniro.jpeg) |
 
-| System reduced-motion setting | Final HAP cancellation recovery |
-| --- | --- |
-| ![OpenHarmony Transition animations setting disabled for the reduced-motion check](evidence/native/system-reduced-motion.jpg) | ![Final HAP returned to the postcard after canceling the file picker](evidence/native/postcard-cancel-recovered.jpg) |
+[Web cabin after a native upgrade](evidence/web/cabin-after-native-upgrade.png) · [System-saved postcard](evidence/native/postcard-file.jpg) · [Local reminder on Oniro](evidence/native/notification-oniro.jpeg)
 
-| Unread updates | DKMS news filter |
-| --- | --- |
-| ![Impact news with two unread posts](evidence/native/impact-news-unread.jpg) | ![Impact filtered to DKMS](evidence/native/impact-news-dkms.jpg) |
+## What the challenge added
 
-| NGO studio | System-saved postcard in Files |
-| --- | --- |
-| ![NGO Studio dashboard](evidence/native/ngo-studio.jpg) | ![Postcard in Downloads](evidence/native/postcard-file.jpg) |
+The original SvelteKit app provided recurring giving, NGO allocations, Glimmers, room furnishings, Shop, vinyls, Impact and NGO Studio. For the challenge, we built the ArkTS/ArkUI donor client, a versioned REST API that reuses the SvelteKit business logic, and the native session and system handoffs. The core demo follows the donor from Cabin through Shop and Impact. The existing native NGO Studio remains available as an optional route. Local checkout simulates monthly gifts without charging a card.
 
-| Postcard actions | Save confirmation |
-| --- | --- |
-| ![Share and Save actions on the postcard](evidence/native/postcard-share-actions.jpg) | ![Postcard saved as PNG](evidence/native/postcard-share-saved.jpg) |
+## Platform capabilities and targets
 
-The original product already had the giving model, web cabin, shop, vinyls, impact history and NGO studio. The hackathon work adds the ArkTS/ArkUI client, secure native sessions, a versioned REST API shared with the web business logic, and the native postcard sharing and file export.
+- **Impact postcard.** ArkUI captures the live postcard preview and Image Kit encodes a PNG. On the Huawei HarmonyOS 7 handset, **Share postcard** opened the OS share sheet. On Oniro, **Save postcard** wrote the PNG through OpenHarmony’s file picker and the exported file appeared in Files. Picker cancellation returned to the preview.
+- **Home-screen widget.** The Cabin service widget renders the donor’s current furniture and Mochi. The image-only widget was placed on Oniro and Huawei. The Huawei handset also showed the stats version updating the balance and next-gift countdown, and tapping the widget opened the cabin.
+- **Cabin reminders.** Local reminders are opt-in. Preview and demo fast-forward posted notifications. On the Huawei handset, **Open cabin** opened the native room. The elapsed-inactivity check runs when the app next comes to the foreground.
 
-## Platform capability and validation target
-
-The postcard uses live `/share` data. ArkUI captures the preview and Image Kit encodes it as a PNG. **Share postcard** opens the system share sheet, verified on a Huawei HarmonyOS 7 phone. **Save postcard** asks where to write the PNG through OpenHarmony's `DocumentViewPicker`, verified on Oniro. The tested Oniro emulator has no compatible share chooser, so users can save the PNG there. See [DEMO.md](DEMO.md) and [TEST_REPORT.md](TEST_REPORT.md).
-
-The app uses native ArkTS and ArkUI, compiles and targets OpenHarmony SDK 6.1/API 23, declares a minimum API 20, and was tested on Oniro v7.0.4 running OpenHarmony 7.0/API 26 on an x86_64 QEMU phone with KVM. See [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md) for measured versions and acceleration evidence.
-
-## Screenshots from the existing web app
-
-| Sign in | Cabin | NGO Studio |
-| --- | --- | --- |
-| ![Web sign-in](evidence/web/sign-in.png) | ![Web cabin](evidence/web/cabin.png) | ![Web Studio](evidence/web/studio.png) |
+The app builds with OpenHarmony SDK `6.1.0.31`, compiles and targets API 23, and declares API 20 as its minimum. Main emulator validation used Oniro v7.0.4, OpenHarmony 7.0.0.39/API 26, and x86_64 QEMU with KVM. A registered Huawei HarmonyOS 7/API 26 handset was used for hardware checks. [Environment measurements](ENVIRONMENT_STATUS.md) · [Device and artifact evidence](TEST_REPORT.md)
 
 ## Architecture and repositories
 
-This repository owns the native app, Docker toolchain, device tests, evidence and submission materials. The existing SvelteKit application remains the source of truth for users, donor/NGO roles, domain rules, database state, media and web behavior.
+The native repository owns ArkTS/ArkUI, Docker tooling, device tests, and submission material. The independent SvelteKit repository owns the web app, `/api/v1`, signed-in account state, and shared D1/R2 data. Native code is under `entry/src/main/ets`, Hypium tests are under `entry/src/ohosTest`, and `scripts/dev` drives the container and emulator. [Architecture and data flow](ARCHITECTURE.md)
 
-- Native repository: `charity-cabin-app`, branch `feat/oniro-native`.
-- Tested native source revision: `6b9b7ed9527eeac7be38dadbb91121716261f782` on `feat/oniro-native`.
-- Backend repository: [abfahrt-hackatum/charity-cabin](https://github.com/abfahrt-hackatum/charity-cabin), branch `feat/rest-api`.
-- Tested backend commit: `a5edf993fb4162ce865c1b5cf10e2c6dff6be326` on `feat/rest-api`.
-- Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
-- Native-to-web feature matrix: [FEATURE_PARITY.md](FEATURE_PARITY.md).
-- API contract and examples live in the backend's [`docs/openapi.yaml`](https://github.com/abfahrt-hackatum/charity-cabin/blob/ecbfd518889f6b437e2b9ac803e961dbab17bd8b/docs/openapi.yaml) and [`API.md`](https://github.com/abfahrt-hackatum/charity-cabin/blob/ecbfd518889f6b437e2b9ac803e961dbab17bd8b/API.md).
+| Checkout | Branch | Reproduction reference |
+| --- | --- | --- |
+| `charity-cabin-app` | `feat/oniro-native` | Exact native HAP revisions and results are recorded per build. [Verification report](TEST_REPORT.md) |
+| [charity-cabin backend](https://github.com/abfahrt-hackatum/charity-cabin) | `feat/rest-api` | Local API and cross-client verification used `a5edf993fb4162ce865c1b5cf10e2c6dff6be326`. [OpenAPI contract](https://github.com/abfahrt-hackatum/charity-cabin/blob/feat/rest-api/docs/openapi.yaml) · [API guide](https://github.com/abfahrt-hackatum/charity-cabin/blob/feat/rest-api/API.md) |
 
-The app defaults to the published preview API at `https://feat-rest-api-charity-cabin.cloudflare-016.workers.dev` and can change it on the connection screen. The emulator's local bridge is reachable at `http://10.0.2.2:5173`. The origin is validated and saved on-device. No machine-specific host address is baked into the UI flow.
+## Build and run locally
 
-The sign-in screen keeps one-tap shortcuts out of the donor view until the hero image is tapped five times quickly: `demo@charitycabin.app` (four months in), `maxed@charitycabin.app` (every furnishing maxed), both with password `cabin-demo`, and **New donor**, which registers a random synthetic account and opens onboarding. The same gesture reveals **Server connection**. The NGO Studio is not part of the demo journey; its demo account can still be entered manually.
+Use Linux x86_64 with Docker and Compose, Git, and Node/npm for the backend. The SDK, compilation, signing and device tooling run inside Docker. Use `/dev/kvm` when available. See the setup guide for prerequisites, VS Code tasks, signing, cleanup and troubleshooting. [Developer setup](DEV_SETUP.md)
 
-The remote backend branch contains the deployed base. The tested reward badge commit and the native branch are local. Both repositories returned 404 to an unauthenticated GitHub API request. Public access remains an owner action. [Developer setup](DEV_SETUP.md)
-
-## Development setup
-
-Native SDK installation, building, signing, tests and emulator tooling run in the project Docker container. Host prerequisites are Linux x86_64, Docker/Compose, Git and Node/npm for the existing backend. KVM is recommended. Setup details, pinned versions, backend startup, networking and cleanup are in [DEV_SETUP.md](DEV_SETUP.md).
+From a shell next to the native checkout, clone the backend or use an existing checkout with access to the tested revision. The migrations and demo seed scripts use an isolated local D1/R2 store.
 
 ```bash
-# Backend checkout (the repositories remain independent)
-git clone --branch feat/rest-api https://github.com/abfahrt-hackatum/charity-cabin.git ../charity_cabin
-cd ../charity_cabin
+git clone --branch feat/rest-api https://github.com/abfahrt-hackatum/charity-cabin.git charity_cabin
+cd charity_cabin
+git switch --detach a5edf993fb4162ce865c1b5cf10e2c6dff6be326
 npm ci
 npm run db:migrate:local -- --persist-to .wrangler/native-demo
-CHARITY_CABIN_NATIVE_DEV=1 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+npx wrangler d1 execute DB --local --persist-to .wrangler/native-demo --file scripts/demo-reset.sql
+npx wrangler d1 execute DB --local --persist-to .wrangler/native-demo --file scripts/maxed-reset.sql
+CHARITY_CABIN_NATIVE_DEV=1 npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
 
-# In another terminal, from charity-cabin-app
+Keep Vite running. In the native checkout, start the workspace and install the exact exported HAP.
+
+```bash
 scripts/dev up
-scripts/dev bootstrap       # first setup only
-scripts/dev emulator start  # starts the persistent API 26 emulator
-scripts/dev backend-proxy 5173
-scripts/dev doctor
+scripts/dev bootstrap
+scripts/dev emulator start
+scripts/dev backend-proxy 5174
 scripts/dev lint
 scripts/dev build
 scripts/dev artifact
 scripts/dev verify dist/charity-cabin.hap
+sha256sum dist/charity-cabin.hap
 scripts/dev install dist/charity-cabin.hap
 scripts/dev launch --smoke
-scripts/dev test --timeout 25000
 ```
 
-The backend's native-demo mode uses isolated local D1/R2 data and no-charge payment behavior. It binds to host loopback; the bridge accepts only the Oniro container's private network address. Do not point the demo app at production data. Test accounts and reset instructions are in the backend README/API docs. Never add signing material, tokens, personal information or private service URLs to either repository.
+The handset uses the configured HTTPS preview by default. For the local emulator, tap the sign-in hero five times quickly, open **Server connection**, and enter `http://10.0.2.2:5173`. The same gesture reveals **Demo donor**, **Maxed cabin**, and **New donor**. The last option registers a fresh synthetic donor for onboarding. The local bridge forwards only from the Oniro container to Vite on host loopback. [Connection setup and demo data](DEV_SETUP.md)
 
-VS Code tasks mirror the native build, lint, test, install and launch commands. Run `scripts/dev` for device inspection and UI input, screenshots, layout hierarchy, logs and emulator management.
+The emulator HAP is `dist/charity-cabin.hap`, version `1.0.0`, bundle `org.charitycabin.app`. The export has an OpenHarmony development signature. The registered Huawei handset uses a separately signed package. Sign in to the seeded local donor and run `scripts/dev test --timeout 25000` to exercise the native suite. The suite writes to the local demo fixture, so follow the reset procedure before retesting. [Artifact checksums and exact device results](TEST_REPORT.md) · [Huawei handset signing](DEV_SETUP.md#huawei-handset-signing)
 
-## Build artifact and demo
+## Demo and submission
 
-The signed package is exported to `dist/charity-cabin.hap` (ignored by Git). Its final SHA-256, application version, bundle identifier, SDK, tested commits, install and launch result are recorded in [TEST_REPORT.md](TEST_REPORT.md) after the final artifact has been installed and launched. The exact reproducible operator steps are in [DEMO.md](DEMO.md).
+Open the seeded donor’s cabin, toggle the lights, collect Glimmers and upgrade a furnishing. Refresh the same account’s web room to show the shared change. Then open Impact and share the postcard on Huawei or save it to Files on Oniro. The run of show includes recording instructions and a fallback. [Demo](DEMO.md)
 
-## What is original and what is new
-
-- **Existing Charity Cabin functionality:** recurring gift setup, NGO allocation, donor account state, Glimmers, virtual room, furnishings, shop, NGO vinyls, giving history, community news and NGO management.
-- **Challenge contribution:** native OpenHarmony donor screens and services, API-backed sessions, a backend REST surface that reuses existing server logic, and a donor-controlled native postcard handoff. The optional NGO Studio is retained in its current state; operator flows are outside the core submission scope.
-- **Simulation:** development checkout is deliberately no-charge; seed accounts, impact history and virtual clock are test data. Real Stripe checkout was not configured or tested, and the HAP has only the Oniro offline development signature.
+The local rehearsal is supporting evidence. The participant still needs to record and attach the official demo, make both repositories accessible to judges and confirm the signing expectations for the submitted package. [Submission checklist](SUBMISSION_CHECKLIST.md)
 
 ## HarmonyOS/OpenHarmony/Oniro Platform Feedback
 
-Observed during development on the Oniro x86_64 emulator and SDK 6.1:
+- **Container and emulator.** Oniro App Builder scaffolded, built, signed and installed the app from Docker. HDC supported screenshots, UI hierarchy inspection and touch input against the persistent QEMU guest. A single-stream v7.0.4 image download ran at roughly 0.2–0.4 MB/s. Downloading ranges inside Docker and verifying the release SHA-256 let the official installer use the same archive. [Environment record](ENVIRONMENT_STATUS.md)
+- **Share compatibility.** The public OpenHarmony SDK lacks Huawei Share Kit declarations. The app loads the Huawei module when the system advertises it. Oniro’s generic share chooser returned `16000001`, so the app kept the working system **Save postcard** action available. The PNG appeared in Files. [Device results](TEST_REPORT.md)
+- **Widget rendering.** Both launchers drew a card backplate around the transparent cabin PNG. The app uses a matching cream background. A changing image binding key refreshed stats on the Huawei launcher. [Widget checks](TEST_REPORT.md#widget-and-notification-2026-11-29)
+- **TestKit.** The API 26 driver found the visible brand node but returned `null` from `Component.getText()`. Asserting visibility through `waitForComponent` made the launch test reliable. The SDK analyzer also reported an INTERNET declaration diagnostic while the manifest declared the permission and device requests succeeded. [Native checks](TEST_REPORT.md#native-checks)
+- **Signing.** `oniro-app app verify` accepted the SDK development signature and the emulator installed it, although the bundled profile reports a 2023 validity end date. The physical handset rejected that HAP with `9568393`. Re-signing the unsigned output in Docker with the owner’s matching Huawei debug certificate and profile allowed USB installation and launch. [Signing workflow](DEV_SETUP.md#huawei-handset-signing)
 
-- The official App Builder SDK and template built and signed the ArkTS/ArkUI app in an isolated Docker environment. QEMU used KVM with `-enable-kvm -cpu host`; the guest exposed the system Files picker and accepted HDC input and screenshots.
-- ArkUI component capture plus Image Kit produced a PNG that the OpenHarmony `DocumentViewPicker` saved to Downloads. The file was visible in Files. On HarmonyOS 7, the operating system opened the share sheet for the rendered image. The OpenHarmony SDK lacks Share Kit declarations, so the app loads Huawei's system module at runtime when available. The emulator returned `16000001` for the generic share chooser, and the save action remained available.
-- The Oniro API 26 TestKit driver found the visible brand text, but its ArkUI `Component.getText()` returned `null`. Removing the redundant text getter and asserting visibility through `waitForComponent` made the launch test reliable. This workaround is specific to the observed emulator/TestKit behavior.
-- The API 23 SDK's bundled offline signing profile reported a validity end date in 2023; `oniro-app app verify` still reported the HAP signature valid and the emulator installed the package. This development profile is suitable only for the local verification performed here. The release process needs a current submission-appropriate signing identity.
-- A Huawei phone running HarmonyOS 7/API 26 rejected the emulator HAP with `9568393`. Signing the unsigned build in Docker with the owner's Huawei certificate and a debug profile for the phone resolved it. The signed HAP passed signature verification, installed over USB and opened the app. [Huawei CLI signing guide](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-command-line-building-app/)
-- A single-stream emulator archive download ran at roughly 0.2–0.4 MB/s. A Docker-local range download with the release SHA-256 verified the same official archive, after which the official emulator installer accepted it. The download workaround and checksum are in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md).
-- Hvigor reports a duplicate `start_window_background` test resource and two possible-throw warnings in test-only artwork checks; the native test suite passes. The ArkTS linter also emits one INTERNET permission diagnostic although the module manifest declares `ohos.permission.INTERNET`.
+## Known limitations and AI disclosure
 
-The measured setup and phone installation attempt are documented in [ENVIRONMENT_STATUS.md](ENVIRONMENT_STATUS.md) and [TEST_REPORT.md](TEST_REPORT.md). Runtime validation was performed on the Oniro emulator.
+The full regression and individual device checks apply to the recorded builds. Hosted Stripe checkout and real donations were outside verification. The widget shows a cabin snapshot, and background delivery while the app is terminated has not been implemented. Huawei Themes source export was exercised, with launcher activation still outstanding. Additional feature-level gaps are recorded in [FEATURE_PARITY.md](FEATURE_PARITY.md), [TEST_REPORT.md](TEST_REPORT.md), and [LIVE_WALLPAPER.md](LIVE_WALLPAPER.md).
 
-## AI and submission transparency
-
-AI was used to help implement and review the project. See [AI_WORKFLOW.md](AI_WORKFLOW.md) for the public-safe prompt summary, agent roles, tool and skill provenance, verification evidence, failed approaches and limitations. Product AI is not present. Source and judge traceability are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). The challenge participant still needs to record and attach the official demo video, publish both repositories and provide the final signing credentials/artifact appropriate to the submission.
-
-## Known limitations
-
-- Several secondary interactions remain implemented but not device-verified; the exact gaps are listed in [FEATURE_PARITY.md](FEATURE_PARITY.md).
-- Live Stripe checkout, production deployment and real payments were intentionally not attempted.
-- The share sliders save and reload through the API. The current suite passed all 13 tests using a 25-second case limit. The new room badge check confirms that visiting Impact clears the unread badge on return. The 1/7/30-day local demo clock controls have been exercised. Mochi tap feedback follows the system animation-reduction setting; continuous idle wandering is not implemented natively. Cabin pinch, pan, item tap, upgrade, zoom reset and the live collect flow are verified. NGO Studio is optional; its new-reward and multi-level sprite workflow is not required for the donor-focused demo.
-- The donor journeys were verified on Oniro. The Huawei handset separately passed installation and launch using a device-specific debug profile.
-- The local HAP uses an offline development signing profile; participant publication/signing and official demo recording remain outstanding.
+AI assisted research, implementation and verification. Charity Cabin has no product inference service. [AI workflow and disclosure](AI_WORKFLOW.md)

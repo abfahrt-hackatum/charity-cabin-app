@@ -1,42 +1,32 @@
 # Charity Cabin demo
 
-Target roughly 90 seconds for the official recording. The participant records and submits it. A 43-second captioned rehearsal is available locally at `dist/charity-cabin-rehearsal.mp4`. It shows live emulator input, saved postcard confirmation, and a side-by-side comparison of the resulting web and native rooms. [Challenge FAQ](https://github.com/onirodeveloper/hackatum2026-challenge/blob/fe23fc77e361bc5568986e536382432b09f6595a/FAQ.md#who-records-the-demo-video)
-
-## Opening pitch
-
-“Charities can plan around the gifts that arrive every month. Charity Cabin makes that quiet commitment visible. Your giving builds a cabin, and each cause you support stays part of the story.”
+The participant records, reviews and attaches the official demo. Plan for about 90 seconds. The local 43-second rehearsal at `dist/charity-cabin-rehearsal.mp4` shows an earlier real emulator upgrade, the resulting web room and the postcard save. [Challenge FAQ](https://github.com/onirodeveloper/hackatum2026-challenge/blob/fe23fc77e361bc5568986e536382432b09f6595a/FAQ.md#who-records-the-demo-video) · [Rehearsal evidence](TEST_REPORT.md)
 
 ## Run of show
 
-| Time | On screen | Narration |
+| Time | On screen | Say |
 | --- | --- | --- |
-| 0–10 sec | Start on the native Oniro cabin with the browser nearby. | “This is Charity Cabin running natively on Oniro. I’m using a local demo donor account. Monthly gifts are simulated and no money moves.” |
-| 10–35 sec | Tap the wall switch to show the night cabin. Switch back, collect available Glimmers and upgrade the ready bed to level 3. | “The fireplace keeps glowing after I switch off the lights. My giving has also made the bed ready to upgrade.” |
-| 35–50 sec | Refresh the same donor's web cabin. Show the level 3 bed and the updated Glimmer balance in both views. | “The web and phone share the same Charity Cabin account. The upgrade appears in both because they use the same backend.” |
-| 50–75 sec | Open Impact and the postcard. Tap **Share postcard** to show the system share sheet on the Huawei phone. On Oniro, tap **Save postcard**, choose a destination and open the PNG in Files. | “I can take the cabin and a small impact summary outside the app. Oniro renders the card and gives me control over where it goes.” |
-| 75–90 sec | Hold on the postcard or the native preview. | “The web cabin and giving model were already here. We built the native app, the REST integration and the system postcard handoff for the challenge.” |
+| 0–15 s | Tap the Cabin widget on the Huawei home screen to open the native cabin. | “Charities can plan around gifts that arrive every month. Charity Cabin makes that commitment visible. This is a demo account with simulated payments.” |
+| 15–45 s | On Oniro, collect Glimmers and upgrade a ready furnishing. Refresh the same donor’s desktop browser and show the matching art and balance. | “I’ve used my Glimmers to upgrade the cabin. The phone and browser share the same account, so the change appears in both.” |
+| 45–75 s | Open Impact and preview the postcard. On Huawei, show the system share sheet. On Oniro, save the PNG and show it in Files. Pick one handoff for the recording. | “I can take a snapshot of the cabin and its impact outside Charity Cabin.” |
+| 75–90 s | Hold on the postcard or return to the launcher widget. | “The web cabin and giving model already existed. We built the native donor app, shared REST integration and system features during the challenge.” |
 
-## Prepare and rehearse
+## Prepare
 
-1. Start the local backend and containerized emulator using [DEV_SETUP.md](DEV_SETUP.md). Use the tested backend revision recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
-2. Use the backend's own seeded development fixtures and leave Stripe credentials unset. Sign in as the documented demo donor in the browser and on the native app. Use a disposable local database for repeatable takes.
-3. Run the local `scripts/demo-reset.sql` fixture in the native-demo database before the take. The rebased fixture restores the level 2 bed with a ready upgrade and the seeded donor balance. If you spend the Glimmers during rehearsal, rerun the reset against that disposable database. Return to the cabin before recording.
-4. Rehearse the save and open sequence on the final installed HAP. Confirm the preview has the expected room art and impact summary. Confirm no personal contact details, account identifiers or payment metadata appear in the export.
-5. On the Huawei phone, rehearse **Share postcard** with safe demo data and stop at the share sheet. On Oniro, rehearse **Save postcard** and cancel the picker once to check recovery.
+1. Start the isolated backend, bridge and emulator. Install the signed HAP and sign in to the web and native app with the same seeded donor. Use the separately signed handset HAP for Huawei footage. [Setup](DEV_SETUP.md)
+2. Reset the disposable emulator/backend fixture before each take. The seeded run collected 25 Glimmers and spent 113 on the available bed upgrade. Verify the starting balance and ready item before recording. [Fixture command](DEV_SETUP.md) · [Observed journey](TEST_REPORT.md)
+3. Add the Cabin widget to the Huawei launcher in advance. Rehearse its tap and the chosen share or save path. Keep personal notifications, terminal output, account credentials and private files off camera.
 
-## Record the demonstration
+## Record
 
-1. Start the loopback-only VNC relay below from the native checkout and leave it running during the take. Connect a VNC viewer such as Remmina to `127.0.0.1:55901`. Keep the desktop browser open on the same donor's cabin.
-2. Use the desktop's screen recorder or OBS to capture the emulator and browser in the same 1080p frame. Arrange the windows before recording so the phone's controls and the web room are both legible. Record microphone narration or add captions.
-3. Start recording with the cabin already signed in. Use the light switch, collect 25 Glimmers, spend 113 on the bed upgrade, and reload the browser room. Then show the system save UI and the exported file. Keep the API URL setup, terminal and test passwords out of the recording.
-4. Review the resulting video at normal speed. Verify legible confirmation of furniture placement, continuity, the system handoff and the payment simulation label. Trim idle time and save the chosen take as `charity-cabin-demo.mp4`. The participant attaches the reviewed recording to the official submission.
+Start a loopback-only relay from the native checkout and connect a VNC viewer to `127.0.0.1:55901`. Capture the emulator and browser at readable sizes. Add the Huawei widget clip with the phone’s screen recorder, using synthetic data only.
 
-```bash
+```sh
 socat TCP4-LISTEN:55901,bind=127.0.0.1,reuseaddr EXEC:'./scripts/dev vnc-stdio'
 ```
 
-## Fallback plan
+Review the simulation label, shared state change and system handoff at normal playback speed. Save the reviewed take as `charity-cabin-demo.mp4`.
 
-- If the runtime has no compatible share chooser, demonstrate **Save postcard** and open the resulting PNG in Files. This path works on the Oniro emulator.
-- If the bed upgrade is unavailable, restore the disposable demo fixture with the documented reset command. Keep the upgrade and browser refresh in one take.
-- If the final runtime cannot be captured, retain safe screenshots and describe the failed recording in the test report. The official recording remains outstanding.
+## Fallback
+
+If the Huawei phone is unavailable, show the Oniro Cabin widget if installed, then use **Save postcard** and show the PNG in Files. Reset the local fixture if the upgrade is unavailable. Retain the screenshots as supporting evidence if recording fails. The official recording remains outstanding until attached.
