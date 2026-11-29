@@ -90,6 +90,8 @@ The local rehearsal is supporting evidence. The participant still needs to recor
 - **TestKit.** The API 26 driver found the visible brand node but returned `null` from `Component.getText()`. Asserting visibility through `waitForComponent` made the launch test reliable. The SDK analyzer also reported an INTERNET declaration diagnostic while the manifest declared the permission and device requests succeeded. [Native checks](TEST_REPORT.md#native-checks)
 - **Signing.** `oniro-app app verify` accepted the SDK development signature and the emulator installed it, although the bundled profile reports a 2023 validity end date. The physical handset rejected that HAP with `9568393`. Re-signing the unsigned output in Docker with the owner’s matching Huawei debug certificate and profile allowed USB installation and launch. [Signing workflow](DEV_SETUP.md#huawei-handset-signing)
 
+Tooling improvements suggested by these runs include resumable emulator downloads, explicit signer compatibility in install errors, and consistent semantic text reads in TestKit. Exposing the active launcher’s widget transparency capability would also let apps choose a matching treatment up front.
+
 ## Known limitations and AI disclosure
 
 The full regression and individual device checks apply to the recorded builds. Hosted Stripe checkout and real donations were outside verification. The widget shows a cabin snapshot, and background delivery while the app is terminated has not been implemented. Huawei Themes source export was exercised, with launcher activation still outstanding. Additional feature-level gaps are recorded in [FEATURE_PARITY.md](FEATURE_PARITY.md), [TEST_REPORT.md](TEST_REPORT.md), and [LIVE_WALLPAPER.md](LIVE_WALLPAPER.md).
