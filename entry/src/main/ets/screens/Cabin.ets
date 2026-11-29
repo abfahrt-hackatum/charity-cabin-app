@@ -14,6 +14,7 @@ import { ActionState } from '../viewmodels/ActionState';
 export struct Cabin {
   @Require @Param api: ApiClient;
   @Param revision: number = 0;
+  @Param roomVisible: boolean = true;
   @Param wallpaperOwner: string = '';
   @Param returnNote: string = '';
   @Param returnAnimation: CabinAnimation | undefined = undefined;
@@ -287,7 +288,7 @@ export struct Cabin {
     Stack({ alignContent: Alignment.Bottom }) {
       if (this.data) {
         CabinScene({ api: this.api, layers: this.data.layers, fullscreen: true, initialZoom: 1.32,
-          interactive: true, showUpgradeBadges: true, spendable: this.data.wallet.spendable,
+          interactive: true, roomVisible: this.roomVisible, showUpgradeBadges: true, spendable: this.data.wallet.spendable,
           selected: this.selected?.id ?? '', sceneAnimation: this.sceneAnimation, onSelect: (id: string) => this.select(id) })
           .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).id('cabin-scene')
         if (this.selected) {

@@ -2,6 +2,9 @@ import { accessibility } from '@kit.AccessibilityKit';
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
+import { FLOOR_HOME, MOCHI_ART, MOCHI_BED_Z, MOCHI_FLOOR_Z, bedFoot, mochiBox } from '../models/MochiGeometry';
+import { MochiMotion } from '../viewmodels/MochiMotion';
+import { Mochi, MochiSleepGlyph } from './Mochi';
 import { ApiClient } from '../services/ApiClient';
 import { Theme } from './Theme';
 import { CabinLight } from './CabinLight';
@@ -23,21 +26,9 @@ export function cabinLayers(layers: RoomLayer[], preview?: RoomLayer): RoomLayer
   if (preview) {
     result.push(preview);
   }
-  const bed = layers.find((layer: RoomLayer) => layer.id === 'bed');
-  const level = bed?.upgrade?.level ?? 0;
-  let placement: Box = { x: 1050, y: 1290, w: 138, h: 133 };
-  if (level === 1) {
-    placement = { x: 1209, y: 982, w: 138, h: 133 };
-  } else if (level === 2) {
-    placement = { x: 1192, y: 1002, w: 138, h: 133 };
-  } else if (level >= 3) {
-    placement = { x: 1222, y: 950, w: 104, h: 100 };
-  }
-  const mochi: RoomLayer = {
-    id: 'mochi', name: 'Mochi', url: level >= 3 ? 'mochi-bed.webp' : 'mochi-floor.webp',
-    z: level > 0 ? 10405 : 10750, box: placement
-  };
-  result.push(mochi);
+  const bed = bedFoot(layers);
+  result.push({ id: 'mochi', name: 'Mochi', url: MOCHI_ART,
+    z: bed ? MOCHI_BED_Z : MOCHI_FLOOR_Z, box: mochiBox(bed ?? FLOOR_HOME) });
   return result.sort((a: RoomLayer, b: RoomLayer) => a.z - b.z);
 }
 
@@ -58,6 +49,7 @@ export struct CabinScene {
   @Param sceneAnimation: CabinAnimation | undefined = undefined;
   @Param spendable: number = 0;
   @Param interactive: boolean = false;
+  @Param roomVisible: boolean = true;
   @Param fullscreen: boolean = false;
   @Param initialZoom: number = 1;
   @Param showUpgradeBadges: boolean = false;
@@ -69,7 +61,8 @@ export struct CabinScene {
   @Local private viewportHeight: number = 0;
   @Local private moveX: number = 0;
   @Local private moveY: number = 0;
-  @Local private mochiPose: number = 0;
+  @Local private mochi: MochiMotion = new MochiMotion();
+  @Local private bedArriving: boolean = false;
   @Local private reduceMotion: boolean = false;
   @Local private night: boolean = false;
   @Local private activeAnimation?: CabinAnimation;
@@ -86,7 +79,6 @@ export struct CabinScene {
   private animationTimer: number = -1;
   private roomPreferences?: preferences.Preferences;
   private suppressNextClick: boolean = false;
-  private mochiTimer: number = -1;
   private motionListenerRegistered: boolean = false;
   private startZoom: number = 1;
   private startX: number = 0;
@@ -95,15 +87,13 @@ export struct CabinScene {
   private onAnimationReductionChanged = (enabled: boolean): void => {
     this.reduceMotion = enabled;
     if (enabled) {
-      clearTimeout(this.mochiTimer);
-      this.mochiTimer = -1;
-      this.mochiPose = 0;
       this.finishAnimation();
     }
   }
 
   aboutToAppear(): void {
     this.zoom = this.initialZoom;
+    this.mochi.attach(this.getUIContext());
     if (!this.interactive) {
       return;
     }
@@ -126,12 +116,20 @@ export struct CabinScene {
     } catch (_) {
       this.motionListenerRegistered = false;
     }
+    this.updateMochi();
+  }
+
+  @Monitor('layers', 'roomVisible', 'reduceMotion', 'night', 'bedArriving')
+  updateMochi(): void {
+    if (this.interactive) {
+      this.mochi.setLayers(this.api, this.layers);
+      this.mochi.setConditions(this.roomVisible, this.reduceMotion, this.night, this.bedArriving);
+    }
   }
 
   aboutToDisappear(): void {
     this.finishAnimation();
-    clearTimeout(this.mochiTimer);
-    this.mochiTimer = -1;
+    this.mochi.setConditions(false, this.reduceMotion, this.night, false);
     if (this.motionListenerRegistered) {
       try {
         accessibility.offAnimationReduceStateChange(this.onAnimationReductionChanged);
@@ -140,24 +138,6 @@ export struct CabinScene {
       }
       this.motionListenerRegistered = false;
     }
-  }
-
-  private reactToMochiTap(): void {
-    clearTimeout(this.mochiTimer);
-    if (this.reduceMotion) {
-      // Keep a static, time-limited acknowledgment when animation reduction is enabled.
-      this.mochiPose = 1;
-      this.mochiTimer = setTimeout(() => { this.mochiPose = 0; }, 900);
-      return;
-    }
-    this.getUIContext().animateTo({ duration: 110, curve: Curve.EaseOut }, () => { this.mochiPose = 1; });
-    this.mochiTimer = setTimeout(() => {
-      this.getUIContext().animateTo({ duration: 140, curve: Curve.EaseInOut }, () => { this.mochiPose = 2; });
-      this.mochiTimer = setTimeout(() => {
-        this.getUIContext().animateTo({ duration: 170, curve: Curve.EaseOut }, () => { this.mochiPose = 0; });
-        this.mochiTimer = -1;
-      }, 150);
-    }, 120);
   }
 
   private async toggleLights(): Promise<void> {
@@ -183,7 +163,7 @@ export struct CabinScene {
         .alignItems(HorizontalAlign.Center).padding(2)
     }
     .id(this.night ? 'cabin-lights-off' : 'cabin-lights-on')
-    .width(44).height(44).position({ x: '1%', y: '48%' })
+    .width(44).height(44).position({ x: '1%', y: '48%' }).zIndex(99995)
     .backgroundColor(Color.Transparent)
     .accessibilityText(this.night ? 'Turn cabin lights on' : 'Turn cabin lights off')
     .onClick(() => { void this.toggleLights(); })
@@ -243,6 +223,7 @@ export struct CabinScene {
       return;
     }
     this.activeAnimation = animation;
+    this.bedArriving = animation.kind === 'place' && animation.id === 'bed';
     this.itemOpacity = animation.kind === 'focus' ? 1 : 0;
     this.itemScaleX = animation.kind === 'focus' ? 1 : 0.92;
     this.itemScaleY = animation.kind === 'place' ? 1.06 : this.itemScaleX;
@@ -291,6 +272,7 @@ export struct CabinScene {
   }
 
   private celebrate(animation: CabinAnimation): void {
+    this.bedArriving = false;
     const context = this.getUIContext();
     const finish = (): void => {
       if (this.activeAnimation === animation) {
@@ -344,6 +326,7 @@ export struct CabinScene {
     clearTimeout(this.animationTimer);
     this.animationTimer = -1;
     this.activeAnimation = undefined;
+    this.bedArriving = false;
   }
 
   private sparkAngle(index: number): number {
@@ -371,7 +354,7 @@ export struct CabinScene {
     }.width(60).height(60)
       .position({ x: xPercent(layer.box.x + layer.box.w / 2),
         y: yPercent(layer.box.y + layer.box.h * (this.activeAnimation?.kind === 'place' ? 0.8 : 0.48)) })
-      .translate({ x: -30, y: -30 })
+      .translate({ x: -30, y: -30 }).zIndex(99997)
       .scale({ x: 1 / this.zoom, y: 1 / this.zoom }).opacity(this.burstOpacity)
       .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
   }
@@ -380,14 +363,14 @@ export struct CabinScene {
   previousArtwork(layer: RoomLayer) {
     Image(this.api.media(layer.url)).objectFit(ImageFit.Fill)
       .width(xPercent(layer.box.w)).height(yPercent(layer.box.h))
-      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) }).zIndex(2 * layer.z)
       .scale({ x: this.previousScale, y: this.previousScale, centerY: '100%' })
       .shadow({ radius: this.burstOpacity * 16, color: '#DDF2B544' })
       .opacity(this.previousOpacity).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
   }
 
   @Builder
-  platter(vinyl: VinylArt) {
+  platter(vinyl: VinylArt, z: number) {
     Stack() {
       Circle().width('100%').height('100%').fill('#43312D')
       Circle().width('45%').height('45%').fill(vinyl.color)
@@ -397,7 +380,7 @@ export struct CabinScene {
       }
     }
     .width(xPercent(98)).height(yPercent(49))
-    .position({ x: xPercent(183.5), y: yPercent(1146.5) })
+    .position({ x: xPercent(183.5), y: yPercent(1146.5) }).zIndex(2 * z + 1)
     .accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
   }
 
@@ -408,15 +391,12 @@ export struct CabinScene {
       .height('100%')
       .objectFit(ImageFit.Fill)
       .scale({
-        x: this.activeAnimation?.id === layer.id ? this.itemScaleX :
-          (layer.id === 'mochi' ? (this.mochiPose === 1 ? 1.14 : (this.mochiPose === 2 ? 0.92 : 1)) : 1),
-        y: this.activeAnimation?.id === layer.id ? this.itemScaleY :
-          (layer.id === 'mochi' ? (this.mochiPose === 1 ? 0.88 : (this.mochiPose === 2 ? 1.12 : 1)) : 1),
+        x: this.activeAnimation?.id === layer.id ? this.itemScaleX : 1,
+        y: this.activeAnimation?.id === layer.id ? this.itemScaleY : 1,
         centerY: '100%'
       })
-      .translate({ x: 0, y: this.activeAnimation?.id === layer.id
-        ? this.lift * layer.box.h * this.stageWidth() / CABIN_WIDTH
-        : (layer.id === 'mochi' && this.mochiPose === 2 ? -7 : 0) })
+      .translate({ y: this.activeAnimation?.id === layer.id
+        ? this.lift * layer.box.h * this.stageWidth() / CABIN_WIDTH : 0 })
       .shadow({ radius: this.activeAnimation?.id === layer.id ? this.burstOpacity * 18 :
         (this.selected === layer.id ? 12 : 0), color: '#CCF2B544', offsetY: 1 })
       .opacity(this.activeAnimation?.id === layer.id ? this.itemOpacity : 1)
@@ -424,15 +404,15 @@ export struct CabinScene {
       .onError(() => this.onMediaError(layer.id))
   }
 
-  private selectSprite(layer: RoomLayer): void {
-    if (this.suppressNextClick) {
+  private routeTap(event: ClickEvent, id: string, x: number = 0, y: number = 0): void {
+    if (!this.interactive || this.suppressNextClick) {
       return;
     }
-    if (layer.id === 'mochi') {
-      this.reactToMochiTap();
-    } else {
-      this.onSelect(layer.id);
+    const scale = this.stageWidth() / CABIN_WIDTH;
+    if (scale > 0 && this.mochi.tapAt(x + event.x / scale, y + event.y / scale)) {
+      return;
     }
+    this.onSelect(id);
   }
 
   @Builder
@@ -443,37 +423,26 @@ export struct CabinScene {
       }
       .width(xPercent(layer.box.w))
       .height(yPercent(layer.box.h))
-      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
-      .id('cabin-item-' + layer.id + (layer.id === 'mochi' && this.mochiPose > 0 ? '-happy' : ''))
-      .accessibilityText(layer.id === 'mochi' && this.mochiPose > 0
-        ? (this.reduceMotion ? 'Mochi smiles without movement' : 'Mochi is bouncing happily') : layer.name)
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) }).zIndex(2 * layer.z)
+      .id('cabin-item-' + layer.id)
+      .accessibilityText(layer.name)
       .accessibilityLevel('yes')
-      .hitTestBehavior(HitTestMode.Default)
       .parallelGesture(PanGesture({ fingers: 1 })
         .onActionStart(() => this.beginPan())
         .onActionUpdate((event: GestureEvent) => this.updatePan(event)))
-      .onClick(() => {
-        this.selectSprite(layer);
-      })
+      .onClick((event: ClickEvent) => this.routeTap(event, layer.id, layer.box.x, layer.box.y))
     } else {
       Stack({ alignContent: Alignment.TopStart }) {
         this.spriteImage(layer)
       }
       .width(xPercent(layer.box.w))
       .height(yPercent(layer.box.h))
-      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) })
-      .id(this.interactive
-        ? 'cabin-item-' + layer.id + (layer.id === 'mochi' && this.mochiPose > 0 ? '-happy' : '')
-        : '')
-      .accessibilityText(layer.id === 'mochi' && this.mochiPose > 0
-        ? (this.reduceMotion ? 'Mochi smiles without movement' : 'Mochi is bouncing happily') : layer.name)
+      .position({ x: xPercent(layer.box.x), y: yPercent(layer.box.y) }).zIndex(2 * layer.z)
+      .id(this.interactive ? 'cabin-item-' + layer.id : '')
+      .accessibilityText(layer.name)
       .accessibilityLevel(this.interactive ? 'yes' : 'no')
       .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
-      .onClick(() => {
-        if (this.interactive) {
-          this.selectSprite(layer);
-        }
-      })
+      .onClick((event: ClickEvent) => this.routeTap(event, layer.id, layer.box.x, layer.box.y))
     }
   }
 
@@ -482,23 +451,34 @@ export struct CabinScene {
     Stack({ alignContent: Alignment.TopStart }) {
       Image($rawfile('room.webp'))
         .width('100%').height('100%').objectFit(ImageFit.Fill)
-        .accessibilityText('Isometric cabin').accessibilityLevel('no')
+        .zIndex(-100000).accessibilityText('Isometric cabin').accessibilityLevel('no')
         .onComplete(() => this.onMediaLoad('room'))
         .onError(() => this.onMediaError('room'))
-        .onClick(() => { if (this.interactive) this.onSelect(''); })
-      ForEach(cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
+        .onClick((event: ClickEvent) => this.routeTap(event, ''))
+      ForEach(this.interactive ? this.layers : cabinLayers(this.layers, this.preview), (layer: RoomLayer) => {
         if (this.activeAnimation?.id === layer.id && this.activeAnimation.previous) {
           this.previousArtwork(this.activeAnimation.previous)
         }
         this.sprite(layer)
         if (layer.vinyl) {
-          this.platter(layer.vinyl)
+          this.platter(layer.vinyl, layer.z)
         }
       }, (layer: RoomLayer) => layer.id + layer.url)
-      if (this.interactive && this.night) {
-        CabinLight({ layers: this.layers })
-      }
       if (this.interactive) {
+        Mochi({ motion: this.mochi, unit: this.stageWidth() / CABIN_WIDTH })
+          .position({ x: xPercent(this.mochi.box().x), y: yPercent(this.mochi.box().y) })
+          .zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
+        if (this.night) {
+          CabinLight({ layers: this.layers }).zIndex(99990).hitTestBehavior(HitTestMode.None)
+        }
+        if (this.roomVisible && this.mochi.asleep && !this.mochi.busy) {
+          ForEach([0, 1, 2], (index: number) => {
+            MochiSleepGlyph({ index: index, unit: this.stageWidth() / CABIN_WIDTH, still: this.mochi.reduced })
+              .position({ x: xPercent(this.mochi.box().x + this.mochi.box().w * 0.57),
+                y: yPercent(this.mochi.box().y + this.mochi.box().h * 0.21) })
+              .zIndex(99996).hitTestBehavior(HitTestMode.None)
+          }, (index: number) => String(index))
+        }
         this.lightSwitch()
       }
       if (this.activeAnimation && this.activeAnimation.kind !== 'focus') {

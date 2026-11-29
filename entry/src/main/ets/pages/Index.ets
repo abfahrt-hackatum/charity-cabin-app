@@ -22,17 +22,20 @@ struct Index {
   @Local private session: SessionViewModel = new SessionViewModel();
   @Local private stack: NavPathStack = new NavPathStack();
   @Local private revision: number = 0;
+  @Local private cabinVisible: boolean = true;
+  @Local private foreground: boolean = true;
   @Local private cabinNote: string = '';
   @Local private cabinAnimation?: CabinAnimation;
   private appState: ApplicationStateChangeCallback = {
     onApplicationForeground: () => {
+      this.foreground = true;
       if (this.session.user?.onboarded && this.session.user.role === 'donor' && this.stack.size() === 0) {
         this.cabinNote = '';
         this.cabinAnimation = undefined;
         this.revision++;
       }
     },
-    onApplicationBackground: () => {}
+    onApplicationBackground: () => { this.foreground = false; }
   };
 
   aboutToAppear(): void {
@@ -64,10 +67,12 @@ struct Index {
     this.cabinNote = '';
     this.cabinAnimation = undefined;
     this.stack.pushPathByName(path, parameter);
+    this.cabinVisible = false;
   }
 
   private back(): void {
     this.stack.pop();
+    this.cabinVisible = this.stack.size() === 0;
     this.revision++;
   }
 
@@ -75,6 +80,7 @@ struct Index {
     this.cabinNote = note;
     this.cabinAnimation = animation;
     this.stack.clear();
+    this.cabinVisible = true;
     this.revision++;
   }
 
@@ -83,11 +89,13 @@ struct Index {
     if (!this.session.user) {
       void disableWallpaperSync(this.context()).catch(() => {});
       this.stack.clear();
+      this.cabinVisible = true;
     }
   }
 
   private expire(): void {
     this.stack.clear();
+    this.cabinVisible = true;
     void this.session.expire();
   }
 
@@ -144,7 +152,7 @@ struct Index {
       } else if (this.session.user?.onboarded) {
         Navigation(this.stack) {
           Cabin({ api: this.session.api, revision: this.revision, wallpaperOwner: this.wallpaperOwner(),
-            returnNote: this.cabinNote, returnAnimation: this.cabinAnimation, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
+            roomVisible: this.cabinVisible && this.foreground, returnNote: this.cabinNote, returnAnimation: this.cabinAnimation, onNavigate: (route: string, parameter: string) => this.navigate(route, parameter),
             onSessionExpired: () => this.expire() })
         }.hideTitleBar(true).mode(NavigationMode.Stack).navDestination(this.destination)
           .width('100%').height('100%').backgroundColor(Theme.cream)

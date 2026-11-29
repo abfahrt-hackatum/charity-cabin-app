@@ -5,7 +5,6 @@ import { wallpaper } from '@kit.BasicServicesKit';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
-import { http } from '@kit.NetworkKit';
 import { Box, RoomLayer, VinylArt } from '../models/Donor';
 import { ApiClient } from '../services/ApiClient';
 import { cabinLayers, CABIN_WIDTH, CABIN_HEIGHT } from '../ui/CabinScene';
@@ -58,26 +57,6 @@ async function drawSprite(canvas: OffscreenCanvasRenderingContext2D, bytes: Arra
   }
 }
 
-async function readMedia(api: ApiClient, path: string): Promise<ArrayBuffer> {
-  const url = api.media(path);
-  if (!url) {
-    throw new Error('Cabin media path is invalid.');
-  }
-  const request = http.createHttp();
-  try {
-    const reply = await request.request(url, {
-      expectDataType: http.HttpDataType.ARRAY_BUFFER, usingProxy: false,
-      maxRedirects: 0, connectTimeout: 6000, readTimeout: 9000
-    });
-    if (reply.responseCode !== 200 || !(reply.result instanceof ArrayBuffer)) {
-      throw new Error('Cabin artwork could not load.');
-    }
-    return reply.result;
-  } finally {
-    request.destroy();
-  }
-}
-
 function drawVinyl(canvas: OffscreenCanvasRenderingContext2D, vinyl: VinylArt): void {
   canvas.beginPath();
   canvas.ellipse(232.5, 1171, 49, 24.5, 0, 0, 2 * Math.PI);
@@ -112,7 +91,7 @@ export async function renderCabinWallpaper(context: common.UIAbilityContext, api
     if (layer.id === 'mochi') {
       return (await context.resourceManager.getRawFileContent(layer.url)).buffer as ArrayBuffer;
     }
-    return await readMedia(api, layer.url);
+    return await api.mediaBytes(layer.url);
   }));
   for (let i = 0; i < sprites.length; i++) {
     await drawSprite(canvas, artwork[i], sprites[i].box);

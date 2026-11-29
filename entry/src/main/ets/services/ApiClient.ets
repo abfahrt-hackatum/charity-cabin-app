@@ -60,6 +60,26 @@ export class ApiClient {
     return this.origin + path;
   }
 
+  async mediaBytes(path: string): Promise<ArrayBuffer> {
+    const url = this.media(path);
+    if (!url) {
+      throw new Error('Cabin media path is invalid.');
+    }
+    const request = http.createHttp();
+    try {
+      const reply = await request.request(url, {
+        expectDataType: http.HttpDataType.ARRAY_BUFFER, usingProxy: false,
+        maxRedirects: 0, connectTimeout: 6000, readTimeout: 9000
+      });
+      if (reply.responseCode !== 200 || !(reply.result instanceof ArrayBuffer)) {
+        throw new Error('Cabin artwork could not load.');
+      }
+      return reply.result;
+    } finally {
+      request.destroy();
+    }
+  }
+
   async get<T>(path: string): Promise<T> {
     return this.decode<T>(await this.request(path, http.RequestMethod.GET));
   }
