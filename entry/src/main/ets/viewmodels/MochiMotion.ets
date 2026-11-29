@@ -10,7 +10,7 @@ const FLIGHT_CURVE = curves.cubicBezierCurve(0.3, 0.1, 0.5, 1);
 const RISE_CURVE = curves.cubicBezierCurve(0.2, 0.6, 0.4, 1);
 const FALL_CURVE = curves.cubicBezierCurve(0.6, 0, 0.8, 0.4);
 const WIGGLE_CURVE = curves.cubicBezierCurve(0.42, 0, 0.58, 1);
-const HOP_STOPS: number[] = [0.125, 0.25, 0.375, 0.45, 0.5, 0.625, 0.75, 0.875, 1];
+const EASE_OUT = curves.cubicBezierCurve(0, 0, 0.58, 1);
 const DANCE_STOPS: number[] = [0.18, 0.34, 0.5, 0.67, 0.85, 1];
 
 function blend(from: number, to: number, fraction: number): number {
@@ -65,6 +65,7 @@ export class MochiMotion {
   private bedPending: boolean = false;
   private dancePending: boolean = false;
   private hopFrom?: Box;
+  private hopTarget?: Box;
   private generation: number = 0;
   private idleGeneration: number = 0;
   private queue: Promise<void> = Promise.resolve();
@@ -154,6 +155,7 @@ export class MochiMotion {
     this.onBed = null;
     this.flightZ = undefined;
     this.hopFrom = undefined;
+    this.hopTarget = undefined;
     this.bedPending = false;
     this.dancePending = false;
     this.busy = false;
@@ -241,29 +243,6 @@ export class MochiMotion {
         this.setBody(x, y);
       }
     } };
-  }
-
-  private flightFrames(ms: number, dx: number, dy: number, lift: number, generation: number): KeyframeState[] {
-    let elapsed = 0;
-    return HOP_STOPS.map((fraction: number) => {
-      const end = Math.round(ms * fraction);
-      const duration = end - elapsed;
-      elapsed = end;
-      const remaining = 1 - FLIGHT_CURVE.interpolate(fraction);
-      const y = liftAt(fraction, lift);
-      const bodyPhase = fraction < 0.45 ? fraction / 0.45 : (fraction - 0.45) / 0.55;
-      const xScale = fraction < 0.45 ? blend(0.86, 1, bodyPhase) : blend(1, 0.94, bodyPhase);
-      const yScale = fraction < 0.45 ? blend(1.16, 1, bodyPhase) : blend(1, 1.07, bodyPhase);
-      const frame: KeyframeState = { duration: duration, curve: Curve.Linear, event: () => {
-        if (this.canMove(generation)) {
-          this.shiftX = dx * remaining;
-          this.shiftY = dy * remaining;
-          this.lift = y;
-          this.setBody(xScale, yScale);
-        }
-      } };
-      return frame;
-    });
   }
 
   private danceFrames(bounces: number, generation: number): KeyframeState[] {
@@ -362,49 +341,84 @@ export class MochiMotion {
     }
     this.hopFrom = from;
     this.setBusy(true);
-    await this.animate(Math.round(110 + 60 * size), Curve.EaseOut,
-      () => this.setBody(1.1 + 0.08 * size, 0.88 - 0.06 * size));
-    if (!this.canMove(generation)) {
+    const context = this.context;
+    if (!context) {
+      this.setBusy(false);
       return;
     }
-
-    this.onBed = toBed;
-    this.at = point;
+    const anticipation = Math.round(110 + 60 * size);
+    const flight = Math.round(300 + 380 * size);
+    const landing = Math.round(260 + 120 * size);
+    const total = anticipation + flight + landing;
+    const dx = target.x - start.x;
+    const dy = target.y - start.y;
+    const lift = Math.abs(dy) / 2 + (22 + 70 * size) * (dy < -40 ? 0.35 : 1);
     const endZ = toBed ? 2 * MOCHI_BED_Z : floorZIndex(this.outlines, mochiBox(target));
-    this.flightZ = Math.max(startZ, endZ);
-    const dx = start.x - target.x;
-    const dy = start.y - target.y;
-    this.shiftX = dx;
-    this.shiftY = dy;
-    this.setBody(0.86, 1.16);
-    await wait(20);
-    if (!this.canMove(generation)) {
-      return;
-    }
+    const squashX = 1.1 + 0.08 * size;
+    const squashY = 0.88 - 0.06 * size;
 
-    const ms = Math.round(300 + 380 * size);
-    const above = (22 + 70 * size) * (target.y < start.y - 40 ? 0.35 : 1);
-    const lift = Math.abs(target.y - start.y) / 2 + above;
-    // The sprite's layout is fixed. ArkUI interpolates its translation, lift
-    // and scale together after the logical foot moves to the landing point.
-    await this.keyframes(this.flightFrames(ms, dx, dy, lift, generation));
-    if (!this.canMove(generation)) {
-      return;
-    }
-    this.flightZ = undefined;
-    this.hopFrom = undefined;
-    this.setBody(1.16 + 0.06 * size, 0.84 - 0.04 * size);
-    await wait(20);
+    // Keep the visual anchor at take-off throughout flight. The display clock
+    // drives all transforms from the same timestamp, even across dropped frames.
+    this.flightZ = Math.max(startZ, endZ);
+    this.hopTarget = mochiBox(target);
+    const clock = context.createAnimator({ duration: total, easing: 'linear', delay: 0,
+      fill: 'forwards', direction: 'normal', iterations: 1, begin: 0, end: 1 });
+    await new Promise<void>((resolve: () => void) => {
+      clock.oncancel = resolve;
+      clock.onfinish = resolve;
+      clock.onframe = (progress: number) => {
+        if (!this.canMove(generation)) {
+          clock.cancel();
+          return;
+        }
+        const elapsed = progress * total;
+        if (elapsed < anticipation) {
+          const t = EASE_OUT.interpolate(elapsed / anticipation);
+          this.setBody(blend(1, squashX, t), blend(1, squashY, t));
+          return;
+        }
+        const t = Math.min(1, (elapsed - anticipation) / flight);
+        const travel = FLIGHT_CURVE.interpolate(t);
+        this.shiftX = dx * travel;
+        this.shiftY = dy * travel;
+        this.lift = liftAt(t, lift);
+        if (t < 1) {
+          if (t < 0.45) {
+            this.setBody(blend(0.86, 1, t / 0.45), blend(1.16, 1, t / 0.45));
+          } else {
+            this.setBody(blend(1, 0.94, (t - 0.45) / 0.55), blend(1, 1.07, (t - 0.45) / 0.55));
+          }
+          return;
+        }
+        this.flightZ = endZ;
+        const settle = EASE_OUT.interpolate((elapsed - anticipation - flight) / landing);
+        if (settle < 0.45) {
+          this.setBody(blend(1.16 + 0.06 * size, 0.95, settle / 0.45),
+            blend(0.84 - 0.04 * size, 1.05, settle / 0.45));
+        } else if (settle < 0.75) {
+          this.setBody(blend(0.95, 1.02, (settle - 0.45) / 0.3), blend(1.05, 0.98, (settle - 0.45) / 0.3));
+        } else {
+          this.setBody(blend(1.02, 1, (settle - 0.75) / 0.25), blend(0.98, 1, (settle - 0.75) / 0.25));
+        }
+      };
+      clock.play();
+    });
     if (this.canMove(generation)) {
-      await this.settle(Math.round(260 + 120 * size), generation);
-    }
-    if (this.canMove(generation)) {
+      this.at = point;
+      this.onBed = toBed;
+      this.shiftX = 0;
+      this.shiftY = 0;
+      this.lift = 0;
+      this.flightZ = undefined;
+      this.hopFrom = undefined;
+      this.hopTarget = undefined;
+      this.setBody(1, 1);
       this.setBusy(false);
     }
   }
 
   tapAt(x: number, y: number): boolean {
-    const box = this.box();
+    const box = this.hopTarget ?? this.box();
     const start = this.hopFrom;
     if (start) {
       const middle: Box = { x: (start.x + box.x) / 2, y: (start.y + box.y) / 2, w: box.w, h: box.h };
