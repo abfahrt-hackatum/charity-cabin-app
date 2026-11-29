@@ -7,29 +7,29 @@ import { Theme } from './Theme';
 interface CauseVisual {
   id: string;
   tint: string;
-  path: string;
+  asset: string;
 }
 
 // The room's web onboarding uses these same 24 × 24 line icons.
 const CAUSE_VISUALS: CauseVisual[] = [
   { id: 'climate', tint: '#E2EFE4',
-    path: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6' },
+    asset: 'onboarding/climate.svg' },
   { id: 'animals', tint: '#F8E4D8',
-    path: 'M8.5 10a1.5 2 0 1 0 0-.01M15.5 10a1.5 2 0 1 0 0-.01M5.5 13.5a1.3 1.7 0 1 0 0-.01M18.5 13.5a1.3 1.7 0 1 0 0-.01M12 13c-3 0-4.5 3-4.5 4.5S9 19.5 12 19.5s4.5-.5 4.5-2S15 13 12 13Z' },
+    asset: 'onboarding/animals.svg' },
   { id: 'education', tint: '#E4E8F8',
-    path: 'M3 9.5 12 5l9 4.5-9 4.5-9-4.5ZM7 11.5V16c1.5 1.3 3 2 5 2s3.5-.7 5-2v-4.5M21 9.5v4.5' },
+    asset: 'onboarding/education.svg' },
   { id: 'health', tint: '#F9E0E3',
-    path: 'M12 19s-7-4.4-7-9.5A3.8 3.8 0 0 1 12 7a3.8 3.8 0 0 1 7 2.5C19 14.6 12 19 12 19Z' },
+    asset: 'onboarding/health.svg' },
   { id: 'food', tint: '#FBF0D0',
-    path: 'M7 4v5.5a2 2 0 0 0 4 0V4M9 4v16M16.5 20V4c-2 1-3 3.5-3 6.5 0 1.5.7 2.5 3 2.5' },
+    asset: 'onboarding/food.svg' },
   { id: 'oceans', tint: '#DCEEF4',
-    path: 'M4 9c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 2.5 1.3 2.5 1.3M4 15c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 2.5 1.3 2.5 1.3' },
+    asset: 'onboarding/oceans.svg' },
   { id: 'inclusion', tint: '#ECE3F6',
-    path: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 8c0-3 2.2-5 5-5s5 2 5 5M16 5.5a3 3 0 0 1 0 5.5M17.5 14c1.5.6 2.5 2.4 2.5 5' },
+    asset: 'onboarding/inclusion.svg' },
   { id: 'disaster', tint: '#F1E5D8',
-    path: 'M4 11.5 12 5l8 6.5M6.5 9.5V19h11V9.5M12 11.5v5M9.5 14h5' }
+    asset: 'onboarding/disaster.svg' }
 ];
-const DEFAULT_VISUAL: CauseVisual = { id: '', tint: '#FBE9D4', path: 'M5 19C5 11 10 6 19 5 18 14 12 19 5 19Zm0 0 7-7' };
+const DEFAULT_VISUAL: CauseVisual = { id: '', tint: '#FBE9D4', asset: 'onboarding/leaf.svg' };
 const SELECTED_TILE: string = '#F8E9DF';
 const UNSELECTED_MATCH: string = '#FBF1E4';
 const MAX_ORGANISATIONS: number = 12;
@@ -39,14 +39,9 @@ function visualFor(id: string): CauseVisual {
 }
 
 @Builder
-function choiceIcon(commands: string, color: ResourceColor, iconSize: number, weight: number) {
-  Shape() {
-    Path().commands(commands).fill(Color.Transparent).stroke(color).strokeWidth(weight)
-      .strokeLineCap(LineCapStyle.Round).strokeLineJoin(LineJoinStyle.Round)
-  }
-  .viewPort({ x: 0, y: 0, width: 24, height: 24 })
-  .width(iconSize).height(iconSize)
-  .accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
+function choiceIcon(asset: string, iconSize: number) {
+  Image($rawfile(asset)).width(iconSize).height(iconSize).objectFit(ImageFit.Contain)
+    .accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
 }
 
 @ComponentV2
@@ -76,12 +71,12 @@ export struct CauseChoices {
       Column({ space: 8 }) {
         Row() {
           Stack() {
-            choiceIcon(visual.path, Theme.cocoa, 24, 2)
+            choiceIcon(visual.asset, 34)
           }.width(44).height(44).backgroundColor(visual.tint).borderRadius(12)
           Blank().layoutWeight(1)
           if (this.selectedIds.includes(cause.id)) {
             Stack() {
-              choiceIcon('M6 12.5 10 16.5 18 8', Color.White, 20, 3)
+              choiceIcon('onboarding/check.svg', 20)
             }.width(26).height(26).borderRadius(13).backgroundColor(Theme.clay)
           }
         }.width('100%').alignItems(VerticalAlign.Top)
@@ -173,11 +168,11 @@ export struct MatchChoices {
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         if (extra) {
-          choiceIcon('M12 6v12M6 12h12', Theme.clay, 24, 2.5)
+          choiceIcon('onboarding/add.svg', 24)
         } else {
           Stack() {
             if (this.selectedIds.includes(org.id)) {
-              choiceIcon('M6 12.5 10 16.5 18 8', Color.White, 22, 3)
+              choiceIcon('onboarding/check.svg', 22)
             }
           }.width(30).height(30).borderRadius(8)
           .backgroundColor(this.selectedIds.includes(org.id) ? Theme.clay : Theme.paper)
