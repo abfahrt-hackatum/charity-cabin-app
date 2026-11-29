@@ -3,6 +3,7 @@ import { image } from '@kit.ImageKit';
 import { RoomData, RoomLayer } from '../models/Donor';
 import { disableWallpaperSync, installCabinWallpaper, renderCabinWallpaper, saveCabinWallpaper,
   wallpaperSyncEnabled } from '../platform/CabinWallpaper';
+import { exportLiveCabin } from '../platform/LiveCabinTheme';
 import { ApiClient } from '../services/ApiClient';
 import { ActionButton, Feedback, PageHeader } from '../ui/Controls';
 import { Theme } from '../ui/Theme';
@@ -79,6 +80,17 @@ export struct Wallpaper {
     }, this.onSessionExpired);
   }
 
+  private async exportTheme(): Promise<void> {
+    const preview = this.preview;
+    if (!preview) return;
+    const context = this.context();
+    await this.state.run(async () => {
+      const saved = await exportLiveCabin(context, this.api, this.layers, preview);
+      this.state.notice = saved ? 'Saved theme sources. Use Huawei Theme Studio Pro to apply the animated home.' :
+        'Export canceled.';
+    }, this.onSessionExpired);
+  }
+
   private async save(): Promise<void> {
     const pixelMap = this.preview;
     if (!pixelMap) {
@@ -103,6 +115,10 @@ export struct Wallpaper {
               .constraintSize({ minHeight: 288, maxHeight: 380 }).borderRadius(21)
               .backgroundColor(Theme.sand).alt('Your whole cabin, centered in a home-screen wallpaper')
               .id('cabin-wallpaper-preview')
+            ActionButton({ label: 'Export live wallpaper for Themes', active: !this.state.busy,
+              testId: 'export-live-cabin', onAction: () => { void this.exportTheme(); } })
+            Text('For Huawei theme creators. Export the room, Mochi’s hops and any animated fireplace. Applying the home requires Huawei’s theme tools.')
+              .fontFamily(Theme.bodyFont).fontSize(14).fontColor(Theme.muted).textAlign(TextAlign.Center)
             Text(this.syncing ? 'Your home-screen wallpaper updates when Charity Cabin syncs your room.'
               : 'Put your cabin on your home screen. Your entire room fits in the center.')
               .fontFamily(Theme.bodyFont).fontSize(15).fontColor(Theme.muted).textAlign(TextAlign.Center)
@@ -110,10 +126,10 @@ export struct Wallpaper {
               ActionButton({ label: 'Stop automatic updates', active: !this.state.busy, secondary: true,
                 testId: 'stop-wallpaper-sync', onAction: () => { void this.stop(); } })
             } else if (!this.manualOnly) {
-              ActionButton({ label: 'Set home screen wallpaper', active: !this.state.busy,
+              ActionButton({ label: 'Set still wallpaper', secondary: true, active: !this.state.busy,
                 testId: 'apply-cabin-wallpaper', onAction: () => { void this.apply(); } })
             }
-            ActionButton({ label: 'Save to Gallery', secondary: !this.manualOnly, active: !this.state.busy,
+            ActionButton({ label: 'Save still image to Gallery', secondary: !this.manualOnly, active: !this.state.busy,
               testId: 'save-cabin-wallpaper', onAction: () => { void this.save(); } })
           }
           Feedback({ busy: this.state.busy, error: this.state.error, notice: this.state.notice })
