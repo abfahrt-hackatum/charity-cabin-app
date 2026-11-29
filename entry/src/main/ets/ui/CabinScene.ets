@@ -466,8 +466,7 @@ export struct CabinScene {
       }, (layer: RoomLayer) => layer.id + layer.url)
       if (this.interactive) {
         Mochi({ motion: this.mochi, unit: this.stageWidth() / CABIN_WIDTH })
-          .position({ x: xPercent(this.mochi.box().x), y: yPercent(this.mochi.box().y) })
-          .zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
+          .position({ x: 0, y: 0 }).zIndex(this.mochi.layerOrder()).hitTestBehavior(HitTestMode.None)
         if (this.night) {
           CabinLight({ layers: this.layers }).zIndex(99990).hitTestBehavior(HitTestMode.None)
         }

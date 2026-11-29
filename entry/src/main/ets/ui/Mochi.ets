@@ -21,9 +21,12 @@ export struct Mochi {
             x: this.motion.face * (this.motion.busy ? this.motion.bodyX : this.motion.breathX),
             y: this.motion.busy ? this.motion.bodyY : this.motion.breathY, centerX: '50%', centerY: '100%'
           })
-      }.width('100%').height('100%').translate({ y: this.motion.lift * this.unit })
+      }.width('100%').height('100%').clip(false).translate({ y: this.motion.lift * this.unit })
     }.width(MOCHI_WIDTH * this.unit).height(MOCHI_HEIGHT * this.unit)
-      .translate({ x: this.motion.shiftX * this.unit, y: this.motion.shiftY * this.unit })
+      .clip(false).translate({
+        x: (this.motion.box().x + this.motion.shiftX) * this.unit,
+        y: (this.motion.box().y + this.motion.shiftY) * this.unit
+      })
       .rotate({ angle: this.motion.wiggle, centerX: '50%', centerY: '100%' })
       .id(this.motion.happy ? 'cabin-item-mochi-happy' : 'cabin-item-mochi')
       .accessibilityText(this.motion.happy ? 'Mochi is happy' : (this.motion.asleep ? 'Mochi is asleep' : 'Mochi'))

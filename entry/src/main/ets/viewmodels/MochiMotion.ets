@@ -9,6 +9,20 @@ import { ApiClient } from '../services/ApiClient';
 const FLIGHT_CURVE = curves.cubicBezierCurve(0.3, 0.1, 0.5, 1);
 const RISE_CURVE = curves.cubicBezierCurve(0.2, 0.6, 0.4, 1);
 const FALL_CURVE = curves.cubicBezierCurve(0.6, 0, 0.8, 0.4);
+const WIGGLE_CURVE = curves.cubicBezierCurve(0.42, 0, 0.58, 1);
+const HOP_STOPS: number[] = [0.125, 0.25, 0.375, 0.45, 0.5, 0.625, 0.75, 0.875, 1];
+const DANCE_STOPS: number[] = [0.18, 0.34, 0.5, 0.67, 0.85, 1];
+
+function blend(from: number, to: number, fraction: number): number {
+  return from + (to - from) * fraction;
+}
+
+function liftAt(fraction: number, height: number): number {
+  if (fraction <= 0.5) {
+    return -height * RISE_CURVE.interpolate(fraction * 2);
+  }
+  return -height * (1 - FALL_CURVE.interpolate((fraction - 0.5) * 2));
+}
 
 function randomDelay(min: number, max: number): number {
   return min + Math.random() * (max - min);
@@ -229,20 +243,59 @@ export class MochiMotion {
     } };
   }
 
-  private arc(ms: number, lift: number, generation: number, iterations: number = 1): Promise<void> {
-    const midpoint = Math.round(ms / 2);
-    return this.keyframes([
-      { duration: midpoint, curve: RISE_CURVE, event: () => {
+  private flightFrames(ms: number, dx: number, dy: number, lift: number, generation: number): KeyframeState[] {
+    let elapsed = 0;
+    return HOP_STOPS.map((fraction: number) => {
+      const end = Math.round(ms * fraction);
+      const duration = end - elapsed;
+      elapsed = end;
+      const remaining = 1 - FLIGHT_CURVE.interpolate(fraction);
+      const y = liftAt(fraction, lift);
+      const bodyPhase = fraction < 0.45 ? fraction / 0.45 : (fraction - 0.45) / 0.55;
+      const xScale = fraction < 0.45 ? blend(0.86, 1, bodyPhase) : blend(1, 0.94, bodyPhase);
+      const yScale = fraction < 0.45 ? blend(1.16, 1, bodyPhase) : blend(1, 1.07, bodyPhase);
+      const frame: KeyframeState = { duration: duration, curve: Curve.Linear, event: () => {
         if (this.canMove(generation)) {
-          this.lift = -lift;
+          this.shiftX = dx * remaining;
+          this.shiftY = dy * remaining;
+          this.lift = y;
+          this.setBody(xScale, yScale);
         }
-      } },
-      { duration: ms - midpoint, curve: FALL_CURVE, event: () => {
-        if (this.canMove(generation)) {
-          this.lift = 0;
-        }
-      } }
-    ], iterations);
+      } };
+      return frame;
+    });
+  }
+
+  private danceFrames(bounces: number, generation: number): KeyframeState[] {
+    const frames: KeyframeState[] = [];
+    const stops: number[] = [0, 0.18, 0.5, 0.85, 1];
+    const xs: number[] = [1.18, 0.86, 1, 0.94, 1.18];
+    const ys: number[] = [0.82, 1.16, 1, 1.07, 0.82];
+    const wiggle: number[] = [0, -7, 0, 7, 0];
+    let elapsed = 0;
+    for (let beat = 0; beat < bounces; beat++) {
+      for (const fraction of DANCE_STOPS) {
+        const end = Math.round((beat + fraction) * 300);
+        const duration = end - elapsed;
+        elapsed = end;
+        const step = fraction <= 0.18 ? 0 : (fraction <= 0.5 ? 1 : (fraction <= 0.85 ? 2 : 3));
+        const progress = (fraction - stops[step]) / (stops[step + 1] - stops[step]);
+        const sx = blend(xs[step], xs[step + 1], progress);
+        const sy = blend(ys[step], ys[step + 1], progress);
+        const motion = (beat % 2 + fraction) * 2;
+        const segment = Math.min(3, Math.floor(motion));
+        const angle = blend(wiggle[segment], wiggle[segment + 1], WIGGLE_CURVE.interpolate(motion - segment));
+        const lift = liftAt(fraction, 48);
+        frames.push({ duration: duration, curve: Curve.Linear, event: () => {
+          if (this.canMove(generation)) {
+            this.lift = lift;
+            this.wiggle = angle;
+            this.setBody(sx, sy);
+          }
+        } });
+      }
+    }
+    return frames;
   }
 
   private settle(ms: number, generation: number): Promise<void> {
@@ -319,8 +372,10 @@ export class MochiMotion {
     this.at = point;
     const endZ = toBed ? 2 * MOCHI_BED_Z : floorZIndex(this.outlines, mochiBox(target));
     this.flightZ = Math.max(startZ, endZ);
-    this.shiftX = start.x - target.x;
-    this.shiftY = start.y - target.y;
+    const dx = start.x - target.x;
+    const dy = start.y - target.y;
+    this.shiftX = dx;
+    this.shiftY = dy;
     this.setBody(0.86, 1.16);
     await wait(20);
     if (!this.canMove(generation)) {
@@ -330,15 +385,9 @@ export class MochiMotion {
     const ms = Math.round(300 + 380 * size);
     const above = (22 + 70 * size) * (target.y < start.y - 40 ? 0.35 : 1);
     const lift = Math.abs(target.y - start.y) / 2 + above;
-    const midpoint = Math.round(ms * 0.45);
-    await Promise.all([
-      this.animate(ms, FLIGHT_CURVE, () => { this.shiftX = 0; this.shiftY = 0; }),
-      this.arc(ms, lift, generation),
-      this.keyframes([
-        this.bodyFrame(midpoint, 1, 1, Curve.Linear, generation),
-        this.bodyFrame(ms - midpoint, 0.94, 1.07, Curve.Linear, generation)
-      ])
-    ]);
+    // The sprite's layout is fixed. ArkUI interpolates its translation, lift
+    // and scale together after the logical foot moves to the landing point.
+    await this.keyframes(this.flightFrames(ms, dx, dy, lift, generation));
     if (!this.canMove(generation)) {
       return;
     }
@@ -395,25 +444,11 @@ export class MochiMotion {
     if (!this.canMove(generation)) {
       return;
     }
-    const sway: KeyframeState[] = [];
-    for (let i = 0; i < 14; i++) {
-      const angle = [-7, 0, 7, 0][i % 4];
-      sway.push({ duration: 150, curve: Curve.EaseInOut, event: () => {
-        if (this.canMove(generation)) {
-          this.wiggle = angle;
-        }
-      } });
+    await this.keyframes(this.danceFrames(2, generation), 3);
+    if (!this.canMove(generation)) {
+      return;
     }
-    await Promise.all([
-      this.arc(300, 48, generation, 7),
-      this.keyframes([
-        this.bodyFrame(54, 0.86, 1.16, Curve.Linear, generation),
-        this.bodyFrame(96, 1, 1, Curve.Linear, generation),
-        this.bodyFrame(105, 0.94, 1.07, Curve.Linear, generation),
-        this.bodyFrame(45, 1.18, 0.82, Curve.Linear, generation)
-      ], 7),
-      this.keyframes(sway)
-    ]);
+    await this.keyframes(this.danceFrames(1, generation));
     if (!this.canMove(generation)) {
       return;
     }
