@@ -298,18 +298,18 @@ export async function saveCabinWallpaper(context: common.UIAbilityContext, pixel
   const encoder = image.createImagePacker();
   try {
     const bytes = await encoder.packToData(pixelMap, { format: 'image/jpeg', quality: 94 });
-    const file = fileIo.openSync(staging, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
+    const file: fileIo.File = await fileIo.open(staging, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
     try {
-      let offset = 0;
+      let offset: number = 0;
       while (offset < bytes.byteLength) {
-        const written = fileIo.writeSync(file.fd, bytes.slice(offset));
+        const written: number = await fileIo.write(file.fd, offset === 0 ? bytes : bytes.slice(offset));
         if (written <= 0) {
           throw new Error('Could not prepare the wallpaper image.');
         }
         offset += written;
       }
     } finally {
-      fileIo.closeSync(file);
+      await fileIo.close(file);
     }
     const helper = photoAccessHelper.getPhotoAccessHelper(context);
     const destinations = await helper.showAssetsCreationDialog([fileUri.getUriFromPath(staging)], [{
@@ -333,7 +333,7 @@ export async function saveCabinWallpaper(context: common.UIAbilityContext, pixel
   } finally {
     await encoder.release();
     try {
-      fileIo.unlinkSync(staging);
+      await fileIo.unlink(staging);
     } catch (_) {
       // The staging file may never have been created.
     }
